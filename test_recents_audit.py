@@ -13,6 +13,7 @@ class RecentsAuditSuite(unittest.TestCase):
             'restore': 'static/js/modules/chat-session-restore.js',
             'ui': 'static/js/modules/recents-guest-prompt-ui.js',
             'toast': 'static/js/modules/toast-dialog.js',
+            'consultation': 'static/js/modules/chat-consultation.js',
         }
         cls.modules = {}
         for name, path in module_paths.items():
@@ -39,6 +40,8 @@ class RecentsAuditSuite(unittest.TestCase):
             match = re.search(r'(function\s+' + fn + r'|async\s+function\s+' + fn + r'|' + fn + r'\s*=\s*)', self.html)
             if fn in ('getLocalChatSessions', 'saveLocalChatSessions'):
                 match = match or re.search(r'window\.' + fn + r'\s*=', self.modules['core'])
+            if fn == 'startNewChat':
+                match = match or re.search(r'window\.' + fn + r'\s*=', self.modules['consultation'])
             self.assertIsNotNone(match, f"Missing required Recents function: {fn}")
         print("\n[RECENTS AUDIT 1 PASS] All 12 Recents functions are present and exported.")
 

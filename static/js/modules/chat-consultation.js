@@ -162,6 +162,46 @@
         }
     }
 
+    function startNewChat() {
+        // 1. If active chat had messages, ensure it is safely committed to storage
+        const messages = window.currentChatMessages || [];
+        if (messages.length > 0 && typeof window.persistActiveChatSession === 'function') {
+            window.persistActiveChatSession();
+        }
+
+        // 2. Generate a fresh session ID
+        const newSessionId = 'chat_' + Date.now();
+        window.currentSessionId = newSessionId;
+        window.currentChatMessages = [];
+        window.activePrescriptionPayload = null;
+        try {
+            localStorage.setItem('herbalist_active_session_id', newSessionId);
+        } catch(e) {}
+        try {
+            localStorage.removeItem('herbalist_active_cook_rx');
+        } catch(e) {}
+
+        // Synchronize in-page lexical variables if inline listener/setter is attached
+        if (typeof window.applyNewChatState === 'function') {
+            window.applyNewChatState(newSessionId);
+        }
+
+        // 3. Reset feed and bring back hero welcome
+        resetNewChatView();
+        clearAttachmentPreview();
+        if (typeof window.clearPendingAttachment === 'function') {
+            window.clearPendingAttachment();
+        }
+
+        if (typeof window.renderRecentsList === 'function') {
+            window.renderRecentsList();
+        }
+        if (typeof window.showToast === 'function') {
+            window.showToast('Started new consultation session', 'info', 2200);
+        }
+        return newSessionId;
+    }
+
     // Attach to window
     window.HerbalistChatSessionUI = { resetNewChatView, clearAttachmentPreview };
     window.toggleSidebar = toggleSidebar;
@@ -169,5 +209,6 @@
     window.closeMobileSidebar = closeMobileSidebar;
     window.speakDoctorMessageInSelectedLanguage = speakDoctorMessageInSelectedLanguage;
     window.speakText = speakText;
+    window.startNewChat = startNewChat;
 
 })(window);

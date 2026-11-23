@@ -292,17 +292,16 @@ def test_inline_chat_runtime_state_is_synchronized_for_modules():
     assert "syncChatRuntimeState();\n            if (!currentSessionId" in page
 
 
-def test_new_chat_keeps_state_lifecycle_inline_and_view_reset_modular():
-    """Keep session persistence canonical while sharing the view reset safely."""
+def test_start_new_chat_has_one_active_modular_owner():
+    """Keep new-chat session generation and reset centralized in chat-consultation module."""
     page = INDEX.read_text(encoding="utf-8")
     controls = (ROOT / "static/js/modules/chat-consultation.js").read_text(encoding="utf-8")
-    assert page.count("function startNewChat(") == 1
-    assert "persistActiveChatSession();" in page
-    assert "window.HerbalistChatSessionUI.resetNewChatView();" in page
+    assert "window.startNewChat = startNewChat;" in controls
+    assert "function startNewChat(" not in page
+    assert "herbalist_active_session_id" in controls
+    assert "resetNewChatView();" in controls
+    assert "window.applyNewChatState = function" in page
     assert "window.HerbalistChatSessionUI = { resetNewChatView, clearAttachmentPreview }" in controls
-    assert "function startNewChat" not in controls
-    assert "window.startNewChat = startNewChat;" in page
-    assert "herbalist_active_session_id" in page
     assert "pendingAttachment = null;" in page
     assert "window.HerbalistChatSessionUI.clearAttachmentPreview();" in page
 

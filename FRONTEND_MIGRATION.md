@@ -83,12 +83,11 @@ sidebar, modality, and account-scoped chat-history storage handoffs.
 - Custom confirm, prompt, and alert behavior is module-owned. The page retains
   tiny compatibility forwards while its legacy encoded implementation awaits a
   byte-safe cleanup pass.
+- `startNewChat` session lifecycle and reset are module-owned in
+  `static/js/modules/chat-consultation.js`. The inline implementation has been
+  extracted; `applyNewChatState` keeps page lexical state synchronized, and
+  browser smoke tests confirm parity.
 - Authentication/vault controls
-
-New-chat stays in the inline page for now: its active implementation contains
-the more complete session-history and persistence behavior. It will move only
-after the module has that same behavior and the saved-consultation flow passes
-browser testing.
 
 Cook Mode is module-owned. Its Care Suite flow, voice narration, flexible
 ingredient parsing, and kitchen timer were moved intact from the page; the

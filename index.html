@@ -4629,31 +4629,13 @@
             }).join('');
         }
 
-        function startNewChat() {
-            // 1. If active chat had messages, ensure it is safely committed to storage
-            if (currentChatMessages.length > 0) {
-                persistActiveChatSession();
-            }
-
-            // 2. Generate a fresh session ID
-            currentSessionId = 'chat_' + Date.now();
+        /* startNewChat session lifecycle is module-owned by static/js/modules/chat-consultation.js */
+        window.applyNewChatState = function(newId) {
+            currentSessionId = newId;
             currentChatMessages = [];
-            syncChatRuntimeState();
             activePrescriptionPayload = null;
-            window.activePrescriptionPayload = activePrescriptionPayload;
-            localStorage.setItem('herbalist_active_session_id', currentSessionId);
-            try { localStorage.removeItem('herbalist_active_cook_rx'); } catch(e){}
-
-            // 3. Reset feed and bring back hero welcome
-            window.HerbalistChatSessionUI.resetNewChatView();
-
-            renderRecentsList();
-            showToast('Started new consultation session', 'info', 2200);
-        }
-
-        // Keep the inline onclick entry point and modular smoke consumers on the
-        // same canonical session-reset implementation.
-        window.startNewChat = startNewChat;
+            syncChatRuntimeState();
+        };
 
         function restoreActiveSessionOnBoot() {
             const savedSessionId = localStorage.getItem('herbalist_active_session_id');
