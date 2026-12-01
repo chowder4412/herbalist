@@ -31,6 +31,8 @@ class FullSystemAuditSuite(unittest.TestCase):
             canvas_controls = f.read()
         with open("static/js/modules/cook-mode-controller.js", "r", encoding="utf-8") as f:
             cook_mode_controls = f.read()
+        with open("static/js/modules/chat-consultation.js", "r", encoding="utf-8") as f:
+            chat_consultation_controls = f.read()
 
         required_functions = [
             "handleKeyPress",
@@ -62,6 +64,7 @@ class FullSystemAuditSuite(unittest.TestCase):
                 "saveLocalChatSessions": "window.saveLocalChatSessions = function(sessions)" in core_state,
                 "openArtifactsCanvas": "window.openArtifactsCanvas = openArtifactsCanvas" in canvas_controls,
                 "openKitchenCookMode": "window.openKitchenCookMode = openKitchenCookMode" in cook_mode_controls,
+                "startNewChat": "window.startNewChat = startNewChat" in chat_consultation_controls,
             }
             module_owns_function = module_exports.get(fn, False)
             self.assertTrue(

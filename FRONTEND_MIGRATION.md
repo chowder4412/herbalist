@@ -81,12 +81,16 @@ sidebar, modality, and account-scoped chat-history storage handoffs.
 - Attachment-popover presentation and outside-click dismissal are module-owned;
   file uploads, Lab OCR, drug scanning, and Vision AI remain inline.
 - Custom confirm, prompt, and alert behavior is module-owned. The page retains
-  tiny compatibility forwards while its legacy encoded implementation awaits a
-  byte-safe cleanup pass.
+  tiny compatibility forwards (`escapeDialogHtml`, `showCustomConfirm`,
+  `showCustomPrompt`, `showCustomAlert`) after a byte-safe cleanup of the
+  unreachable legacy implementation.
 - `startNewChat` session lifecycle and reset are module-owned in
   `static/js/modules/chat-consultation.js`. The inline implementation has been
   extracted; `applyNewChatState` keeps page lexical state synchronized, and
   browser smoke tests confirm parity.
+- Saved Prescriptions library presentation (`renderSavedPrescriptionsList`) is
+  module-owned in `static/js/modules/prescriptions-list-ui.js`; prescription
+  saving, loading, filtering, and backend sync remain inline.
 - Authentication/vault controls
 
 Cook Mode is module-owned. Its Care Suite flow, voice narration, flexible

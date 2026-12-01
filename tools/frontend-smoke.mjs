@@ -748,6 +748,36 @@ try {
     throw new Error('Vault tab UI did not preserve tab and panel state.');
   }
 
+  const prescriptionsListState = await page.evaluate(() => {
+    const container = document.getElementById('prescriptions-list-container');
+    const badge = document.getElementById('saved-rx-count-badge');
+    const clearBtn = document.getElementById('btn-clear-all-rx');
+    if (!container || !window.HerbalistPrescriptionsListUI) return false;
+    window.renderSavedPrescriptionsList([]);
+    const emptyRendered = container.textContent.includes('No Saved Prescriptions Yet')
+      && (!badge || badge.textContent === '0 Saved')
+      && (!clearBtn || clearBtn.style.display === 'none');
+    window.renderSavedPrescriptionsList([{
+      id: 'rx_smoke_1',
+      primary_diagnosis: 'Smoke Gastritis',
+      prescribed_formulation: 'Chamomile Soothing Decoction',
+      ingredients: [{ common_name: 'Chamomile', weight_grams: 15 }],
+      created_at: 'Smoke Today',
+    }]);
+    const itemRendered = container.textContent.includes('Chamomile Soothing Decoction')
+      && container.textContent.includes('Chamomile 15g')
+      && (!badge || badge.textContent === '1 Saved')
+      && (!clearBtn || clearBtn.style.display === 'inline-block');
+    window.renderSavedPrescriptionsList([]);
+    return emptyRendered
+      && itemRendered
+      && typeof window.openDashboardModal === 'function'
+      && typeof window.checkUserSession === 'function';
+  });
+  if (!prescriptionsListState) {
+    throw new Error('Saved prescriptions list UI or top-level boot controls did not preserve expected behavior.');
+  }
+
   const canvasState = await page.evaluate(() => {
     const prescription = {
       primary_diagnosis: 'Smoke Test Diagnosis',

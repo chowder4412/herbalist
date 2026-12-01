@@ -722,6 +722,30 @@ def test_emergency_modal_close_control_has_one_active_modular_owner():
     assert "function showEmergencyModal" not in page
 
 
+def test_prescriptions_list_ui_has_one_active_modular_owner():
+    """Keep saved-prescription card rendering modular without moving storage or sync."""
+    page = INDEX.read_text(encoding="utf-8")
+    controls = (ROOT / "static/js/modules/prescriptions-list-ui.js").read_text(encoding="utf-8")
+    assert "/static/js/modules/prescriptions-list-ui.js" in page
+    assert "window.HerbalistPrescriptionsListUI = { renderList: renderSavedPrescriptionsList }" in controls
+    assert "window.renderSavedPrescriptionsList = renderSavedPrescriptionsList;" in controls
+    assert "function renderSavedPrescriptionsList" not in page
+    assert "function saveCurrentPrescription(" in page
+    assert "function loadSavedPrescriptions(" in page
+
+
+def test_update_auth_ui_does_not_trap_boot_listener():
+    """Ensure updateAuthUI closes cleanly so boot handlers remain top-level."""
+    page = INDEX.read_text(encoding="utf-8")
+    assert "Close the legacy inline wrapper" not in page
+    auth_ui_block = re.search(
+        r"function updateAuthUI\(user\)\s*\{[\s\S]*?\n\s*function handleProfileClick\(",
+        page,
+    )
+    assert auth_ui_block is not None
+    assert "document.addEventListener('DOMContentLoaded'" not in auth_ui_block.group(0)
+
+
 def test_existing_client_data_keys_are_not_renamed_or_dropped():
     """Modularization must preserve users' browser-resident consultations and vault data."""
     page = INDEX.read_text(encoding="utf-8")
