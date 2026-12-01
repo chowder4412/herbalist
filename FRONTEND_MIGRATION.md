@@ -91,6 +91,16 @@ sidebar, modality, and account-scoped chat-history storage handoffs.
 - Saved Prescriptions library presentation (`renderSavedPrescriptionsList`) is
   module-owned in `static/js/modules/prescriptions-list-ui.js`; prescription
   saving, loading, filtering, and backend sync remain inline.
+- Clinician Dashboard modal controls and KPI rendering (`openDashboardModal`,
+  `closeDashboardModal`, `HerbalistDashboardUI.renderAnalytics`) are module-owned
+  in `static/js/modules/dashboard-modal-controls.js`; the `/api/clinician/analytics`
+  fetch remains inline.
+- Patient Care Suite modal shell (`openPatientCareToolkitModal`,
+  `closePatientCareToolkitModal`, `switchToolkitTab`) and Organ Hologram
+  explorer (`ANATOMICAL_SYSTEMS_DB`, `renderOrganHologramTabs`,
+  `selectAnatomicalOrgan`, `consultForOrgan`) are module-owned in
+  `static/js/modules/patient-care-toolkit-controls.js` and
+  `static/js/modules/organ-hologram-ui.js`.
 - Authentication/vault controls
 
 Cook Mode is module-owned. Its Care Suite flow, voice narration, flexible

@@ -590,6 +590,7 @@
     window.openKitchenCookMode = openKitchenCookMode;
     window.closeKitchenCookMode = closeKitchenCookMode;
     window.initKitchenCookData = initKitchenCookData;
+    window.hasCookSteps = () => Array.isArray(cookStepsList) && cookStepsList.length > 0;
     window.renderCookStep = renderCookStep;
     window.jumpToCookStep = jumpToCookStep;
     window.nextCookStep = nextCookStep;

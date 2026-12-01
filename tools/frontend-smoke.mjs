@@ -778,6 +778,37 @@ try {
     throw new Error('Saved prescriptions list UI or top-level boot controls did not preserve expected behavior.');
   }
 
+  const dashboardAndCareSuiteState = await page.evaluate(() => {
+    const dashContainer = document.getElementById('dashboard-content');
+    const dashModal = document.getElementById('dashboard-modal');
+    if (dashContainer && dashModal && window.HerbalistDashboardUI) {
+      window.HerbalistDashboardUI.renderAnalytics(dashContainer, {
+        total_consultations: 42,
+        total_registered_patients: 17,
+        avg_bioactive_match_score: 94,
+        top_diagnoses: [{ diagnosis: 'Smoke Gastritis', count: 5 }],
+        top_prescribed_herbs: [{ herb: 'Zingiber officinale', bioactive: 'Gingerols', prescriptions: 8 }],
+        demographics: { female_percentage: 55, male_percentage: 45, mean_patient_age: 38, mean_patient_weight_kg: 68 },
+      });
+      window.closeDashboardModal();
+    }
+    const dashOk = !dashContainer || dashContainer.textContent.includes('Smoke Gastritis');
+
+    window.openPatientCareToolkitModal('hologram');
+    window.selectAnatomicalOrgan('heart_cardio');
+    const inspectorText = document.getElementById('organ-inspector-content')?.textContent || '';
+    const heartActive = document.getElementById('tab-heart_cardio')?.classList.contains('active');
+    window.switchToolkitTab('synergy');
+    const synergyVisible = document.getElementById('toolkit-panel-synergy')?.style.display === 'flex';
+    window.switchToolkitTab('cook');
+    const cookVisible = document.getElementById('toolkit-panel-cook')?.style.display === 'flex';
+    window.closePatientCareToolkitModal();
+    return dashOk && inspectorText.includes('Cardiovascular') && Boolean(heartActive) && synergyVisible && cookVisible;
+  });
+  if (!dashboardAndCareSuiteState) {
+    throw new Error('Clinician Dashboard or Patient Care Suite controls did not preserve expected behavior.');
+  }
+
   const canvasState = await page.evaluate(() => {
     const prescription = {
       primary_diagnosis: 'Smoke Test Diagnosis',

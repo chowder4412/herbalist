@@ -746,6 +746,46 @@ def test_update_auth_ui_does_not_trap_boot_listener():
     assert "document.addEventListener('DOMContentLoaded'" not in auth_ui_block.group(0)
 
 
+def test_dashboard_modal_controls_have_one_active_modular_owner():
+    """Keep Clinician Dashboard modal presentation and KPI rendering modular."""
+    page = INDEX.read_text(encoding="utf-8")
+    controls = (ROOT / "static/js/modules/dashboard-modal-controls.js").read_text(encoding="utf-8")
+    assert "/static/js/modules/dashboard-modal-controls.js" in page
+    for handler in ("openDashboardModal", "closeDashboardModal"):
+        assert f"window.{handler} = {handler}" in controls
+        assert f"function {handler}" not in page
+    assert "window.HerbalistDashboardUI = { renderAnalytics: renderClinicianAnalytics }" in controls
+    assert "window.HerbalistDashboardUI.renderAnalytics(container, data);" in page
+    assert "/api/clinician/analytics" in page
+
+
+def test_organ_hologram_and_toolkit_controls_have_one_modular_owner():
+    """Keep Patient Care Toolkit shell and Organ Hologram UI centralized in modules."""
+    page = INDEX.read_text(encoding="utf-8")
+    hologram = (ROOT / "static/js/modules/organ-hologram-ui.js").read_text(encoding="utf-8")
+    toolkit = (ROOT / "static/js/modules/patient-care-toolkit-controls.js").read_text(encoding="utf-8")
+    assert "/static/js/modules/organ-hologram-ui.js" in page
+    assert "/static/js/modules/patient-care-toolkit-controls.js" in page
+    for handler in (
+        "renderOrganHologramTabs",
+        "selectAnatomicalOrgan",
+        "openOrganHologramModal",
+        "closeOrganHologramModal",
+        "consultForOrgan",
+    ):
+        assert f"window.{handler} = {handler}" in hologram
+        assert f"function {handler}" not in page
+    assert "const ANATOMICAL_SYSTEMS_DB =" not in page
+    for handler in (
+        "openPatientCareToolkitModal",
+        "closePatientCareToolkitModal",
+        "switchToolkitTab",
+    ):
+        assert f"window.{handler} = {handler}" in toolkit
+        assert f"function {handler}" not in page
+    assert "window.hasCookSteps" in toolkit
+
+
 def test_existing_client_data_keys_are_not_renamed_or_dropped():
     """Modularization must preserve users' browser-resident consultations and vault data."""
     page = INDEX.read_text(encoding="utf-8")
