@@ -92,6 +92,20 @@
         if (verifyContainer) verifyContainer.style.display = 'none';
     }
 
+    function showVerificationBanner(email) {
+        const authForm = document.getElementById('auth-form-container');
+        if (authForm) authForm.style.display = 'none';
+        const forgotContainer = document.getElementById('forgot-form-container');
+        if (forgotContainer) forgotContainer.style.display = 'none';
+        const verifyContainer = document.getElementById('verify-email-container');
+        if (verifyContainer) {
+            verifyContainer.style.display = 'block';
+            const displayEl = document.getElementById('verify-sent-email-display');
+            if (displayEl && email) displayEl.innerText = email;
+        }
+    }
+
+    window.HerbalistAuthUI = { showVerificationBanner };
     window.toggleAuthPasswordVisibility = toggleAuthPasswordVisibility;
     window.resetAuthModalFields = resetAuthModalFields;
     window.switchAuthTab = switchAuthTab;

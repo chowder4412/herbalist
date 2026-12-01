@@ -101,7 +101,18 @@ sidebar, modality, and account-scoped chat-history storage handoffs.
   `selectAnatomicalOrgan`, `consultForOrgan`) are module-owned in
   `static/js/modules/patient-care-toolkit-controls.js` and
   `static/js/modules/organ-hologram-ui.js`.
-- Authentication/vault controls
+- Synergy Lab comparison matrix (`SYNERGY_LAB_DATABASE`,
+  `renderSynergyConditionPills`, `switchSynergyCondition`,
+  `renderSynergyComparisonDetails`) is module-owned in
+  `static/js/modules/synergy-lab-ui.js`.
+- Recovery Trajectory SVG chart rendering (`renderRecoveryTrajectoryChart`) is
+  module-owned in `static/js/modules/recovery-chart-ui.js`; daily check-in
+  persistence (`herbalist_symptom_log`) remains inline.
+- Auth & Sign-Out UI presentation (`HerbalistAuthUI.showVerificationBanner`,
+  `HerbalistSignoutModalControls.openSignOutModal`) are module-owned in
+  `static/js/modules/auth-ui-controls.js` and
+  `static/js/modules/signout-modal-controls.js`, while Firebase/API
+  submissions and account writes remain inline.
 
 Cook Mode is module-owned. Its Care Suite flow, voice narration, flexible
 ingredient parsing, and kitchen timer were moved intact from the page; the

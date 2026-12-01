@@ -555,14 +555,55 @@ def test_profile_form_toggle_has_one_active_modular_owner():
 
 
 def test_signout_modal_close_has_one_active_modular_owner():
-    """Keep sign-out dismissal separate from account and token handling."""
+    """Keep sign-out modal presentation separate from account and token handling."""
     page = INDEX.read_text(encoding="utf-8")
     controls = (ROOT / "static/js/modules/signout-modal-controls.js").read_text(encoding="utf-8")
     assert "/static/js/modules/signout-modal-controls.js" in page
+    assert "window.HerbalistSignoutModalControls = { openSignOutModal, closeSignOutModal }" in controls
     assert "window.closeSignOutModal = closeSignOutModal" in controls
     assert "function closeSignOutModal" not in page
     assert page.count("function handleSignOut(") == 1
     assert page.count("function promptSignOutModal(") == 1
+    assert "window.HerbalistSignoutModalControls.openSignOutModal(" in page
+
+
+def test_synergy_lab_ui_has_one_active_modular_owner():
+    """Keep Synergy Lab condition data and comparison matrix centralized in its module."""
+    page = INDEX.read_text(encoding="utf-8")
+    synergy = (ROOT / "static/js/modules/synergy-lab-ui.js").read_text(encoding="utf-8")
+    assert "/static/js/modules/synergy-lab-ui.js" in page
+    assert "const SYNERGY_LAB_DATABASE =" not in page
+    for handler in (
+        "renderSynergyConditionPills",
+        "switchSynergyCondition",
+        "loadSynergyComparison",
+        "renderSynergyComparisonDetails",
+        "queryPubMedRagDirectly",
+        "prescribeFromSynergyLab",
+    ):
+        assert f"window.{handler} = {handler}" in synergy
+        assert f"function {handler}" not in page
+
+
+def test_recovery_chart_ui_has_one_active_modular_owner():
+    """Keep Recovery Trajectory SVG rendering modular while symptom writes stay inline."""
+    page = INDEX.read_text(encoding="utf-8")
+    chart = (ROOT / "static/js/modules/recovery-chart-ui.js").read_text(encoding="utf-8")
+    assert "/static/js/modules/recovery-chart-ui.js" in page
+    assert "window.HerbalistRecoveryChartUI = { renderTrajectoryChart: renderRecoveryTrajectoryChart }" in chart
+    assert "window.renderRecoveryTrajectoryChart = renderRecoveryTrajectoryChart;" in chart
+    assert "function renderRecoveryTrajectoryChart" not in page
+    assert "function submitDailyRecoveryCheckin(" in page
+    assert "localStorage.setItem('herbalist_symptom_log'" in page
+
+
+def test_auth_verification_banner_delegates_to_auth_ui_module():
+    """Keep verification banner container toggling modular without moving Firebase checks."""
+    page = INDEX.read_text(encoding="utf-8")
+    auth_controls = (ROOT / "static/js/modules/auth-ui-controls.js").read_text(encoding="utf-8")
+    assert "window.HerbalistAuthUI = { showVerificationBanner }" in auth_controls
+    assert "window.HerbalistAuthUI.showVerificationBanner(" in page
+    assert "function handleCheckEmailVerificationStatus(" in page
 
 
 def test_voice_toggle_ui_delegates_to_its_modular_owner():

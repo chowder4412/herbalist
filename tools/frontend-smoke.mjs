@@ -799,11 +799,40 @@ try {
     const inspectorText = document.getElementById('organ-inspector-content')?.textContent || '';
     const heartActive = document.getElementById('tab-heart_cardio')?.classList.contains('active');
     window.switchToolkitTab('synergy');
+    window.switchSynergyCondition('diabetes');
     const synergyVisible = document.getElementById('toolkit-panel-synergy')?.style.display === 'flex';
+    const synergyText = document.getElementById('synergy-comparison-content')?.textContent || '';
+    window.switchToolkitTab('recovery');
+    window.renderRecoveryTrajectoryChart([{ day: 1, severity: 7 }, { day: 2, severity: 4 }]);
+    const chartHtml = document.getElementById('recovery-chart-container')?.innerHTML || '';
+    window.renderRecoveryTrajectoryChart([]);
     window.switchToolkitTab('cook');
     const cookVisible = document.getElementById('toolkit-panel-cook')?.style.display === 'flex';
     window.closePatientCareToolkitModal();
-    return dashOk && inspectorText.includes('Cardiovascular') && Boolean(heartActive) && synergyVisible && cookVisible;
+
+    window.HerbalistAuthUI?.showVerificationBanner('verify-smoke@example.test');
+    const verifyDisplayed = document.getElementById('verify-email-container')?.style.display === 'block'
+      && document.getElementById('verify-sent-email-display')?.textContent === 'verify-smoke@example.test';
+    window.closeAuthModal();
+
+    window.promptSignOutModal('signout-smoke@example.test');
+    const signOutModal = document.getElementById('signout-confirm-modal');
+    const signOutOpened = Boolean(signOutModal?.classList.contains('active'))
+      && document.getElementById('signout-modal-email')?.textContent === 'signout-smoke@example.test';
+    window.closeSignOutModal();
+    const signOutClosed = Boolean(signOutModal && !signOutModal.classList.contains('active'));
+
+    return dashOk
+      && inspectorText.includes('Cardiovascular')
+      && Boolean(heartActive)
+      && synergyVisible
+      && synergyText.includes('Berberis vulgaris')
+      && chartHtml.includes('<svg')
+      && chartHtml.includes('Day 2')
+      && cookVisible
+      && verifyDisplayed
+      && signOutOpened
+      && signOutClosed;
   });
   if (!dashboardAndCareSuiteState) {
     throw new Error('Clinician Dashboard or Patient Care Suite controls did not preserve expected behavior.');
