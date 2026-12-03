@@ -113,6 +113,17 @@ sidebar, modality, and account-scoped chat-history storage handoffs.
   `static/js/modules/auth-ui-controls.js` and
   `static/js/modules/signout-modal-controls.js`, while Firebase/API
   submissions and account writes remain inline.
+- Adherence dashboard & weekly calendar rendering (`HerbalistAdherenceUI.renderDashboard`,
+  `HerbalistAdherenceUI.renderCalendar`) are module-owned in
+  `static/js/modules/adherence-ui.js`; dose logging, reminders, and
+  `herbalist_adherence` storage writes remain inline.
+- Drug Scanner and Lab Biomarker result dashboards (`renderDrugScanResults`,
+  `renderLabBiomarkersDashboard`) are module-owned in
+  `static/js/modules/diagnostics-result-ui.js`; Vision AI uploads and
+  consultation handoffs remain inline.
+- Pharmacopeia and PubMed RAG card grid rendering (`HerbalistLibraryUI.renderRagCitations`,
+  `HerbalistLibraryUI.renderPharmacopeiaGrid`) are module-owned in
+  `static/js/modules/pharmacopeia-rag-ui.js`; backend search queries remain inline.
 
 Cook Mode is module-owned. Its Care Suite flow, voice narration, flexible
 ingredient parsing, and kitchen timer were moved intact from the page; the

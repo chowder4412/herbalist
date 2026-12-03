@@ -827,6 +827,43 @@ def test_organ_hologram_and_toolkit_controls_have_one_modular_owner():
     assert "window.hasCookSteps" in toolkit
 
 
+def test_adherence_ui_delegates_to_its_modular_owner():
+    """Keep adherence dashboard and calendar rendering modular while records stay inline."""
+    page = INDEX.read_text(encoding="utf-8")
+    controls = (ROOT / "static/js/modules/adherence-ui.js").read_text(encoding="utf-8")
+    assert "/static/js/modules/adherence-ui.js" in page
+    assert "window.HerbalistAdherenceUI = { renderDashboard, renderCalendar }" in controls
+    assert "window.HerbalistAdherenceUI.renderDashboard(adherenceState);" in page
+    assert "window.HerbalistAdherenceUI.renderCalendar(adherenceState);" in page
+    assert page.count("function updateAdherenceUI(") == 1
+    assert "localStorage.setItem('herbalist_adherence'" in page
+
+
+def test_diagnostics_result_ui_has_one_active_modular_owner():
+    """Keep Drug Scanner and Lab Biomarker dashboards modular while scans stay inline."""
+    page = INDEX.read_text(encoding="utf-8")
+    ui = (ROOT / "static/js/modules/diagnostics-result-ui.js").read_text(encoding="utf-8")
+    assert "/static/js/modules/diagnostics-result-ui.js" in page
+    for handler in ("renderDrugScanResults", "renderLabBiomarkersDashboard"):
+        assert f"window.{handler} = {handler}" in ui
+        assert f"function {handler}" not in page
+    assert "window.HerbalistDiagnosticsUI = { renderDrugScanResults, renderLabBiomarkersDashboard }" in ui
+    assert "/api/upload-lab-results" in page
+    assert "/api/vision/scan-drug" in page
+
+
+def test_library_ui_delegates_to_its_modular_owner():
+    """Keep Pharmacopeia and PubMed RAG card grid rendering modular while fetches stay inline."""
+    page = INDEX.read_text(encoding="utf-8")
+    ui = (ROOT / "static/js/modules/pharmacopeia-rag-ui.js").read_text(encoding="utf-8")
+    assert "/static/js/modules/pharmacopeia-rag-ui.js" in page
+    assert "window.HerbalistLibraryUI = { renderRagCitations, renderPharmacopeiaGrid }" in ui
+    assert "window.HerbalistLibraryUI.renderRagCitations(container, data.citations || []);" in page
+    assert "window.HerbalistLibraryUI.renderPharmacopeiaGrid(gridEl, data.herbs || []);" in page
+    assert "/api/rag/search" in page
+    assert "/api/pharmacopeia" in page
+
+
 def test_existing_client_data_keys_are_not_renamed_or_dropped():
     """Modularization must preserve users' browser-resident consultations and vault data."""
     page = INDEX.read_text(encoding="utf-8")

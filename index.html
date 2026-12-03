@@ -4480,6 +4480,9 @@
     <script src="/static/js/modules/patient-care-toolkit-controls.js"></script>
     <script src="/static/js/modules/synergy-lab-ui.js"></script>
     <script src="/static/js/modules/recovery-chart-ui.js"></script>
+    <script src="/static/js/modules/adherence-ui.js"></script>
+    <script src="/static/js/modules/diagnostics-result-ui.js"></script>
+    <script src="/static/js/modules/pharmacopeia-rag-ui.js"></script>
     <script src="/static/js/modules/research-modal-controls.js"></script>
     <script src="/static/js/modules/emergency-modal-controls.js"></script>
     <script src="/static/js/modules/lab-upload-modal-controls.js"></script>
@@ -8560,54 +8563,6 @@ ${recipeText}
             }
         }
 
-        function renderDrugScanResults(data) {
-            const resultsEl = document.getElementById('drug-scanner-results');
-            if (!resultsEl) return;
-
-            const i = data.interaction || {};
-            const sub = data.botanical_substitute || {};
-            const badgeColor = i.color_code || '#2ecc71';
-
-            let substitutesHtml = '';
-            if (sub && sub.botanical_substitutes && sub.botanical_substitutes.length > 0) {
-                substitutesHtml = `
-                    <div style="background: rgba(46,204,113,0.06); border: 1px solid rgba(46,204,113,0.25); border-radius: 14px; padding: 14px; margin-top: 12px;">
-                        <div style="font-size: 12px; font-weight: 700; color: var(--accent-green); text-transform: uppercase; margin-bottom: 6px;">🌿 Evidence-Based Botanical Alternatives:</div>
-                        ${sub.botanical_substitutes.map(s => `
-                            <div style="font-size: 12px; color: #fff; margin-bottom: 4px;">• <strong>${s.name}</strong> (<em>${s.botanical}</em>) — <span style="color: var(--accent-gold);">${s.active_constituent}</span></div>
-                        `).join('')}
-                    </div>
-                `;
-            }
-
-            resultsEl.innerHTML = `
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
-                    <div>
-                        <h4 style="font-family:'Outfit',sans-serif;font-size:18px;color:#ffffff;margin:0;">${data.identified_drug}</h4>
-                        <span style="font-size:11px;color:var(--text-muted);">Optical Confidence: ${data.confidence_score || 98}%</span>
-                    </div>
-                    <span style="background:${badgeColor}25;border:1px solid ${badgeColor};color:${badgeColor};padding:4px 10px;border-radius:12px;font-weight:700;font-size:12px;">
-                        ${i.badge_icon || '🛡️'} ${i.risk_level || 'CLEARED'}
-                    </span>
-                </div>
-
-                <div style="font-size: 13px; color: #fff; line-height: 1.5; margin-bottom: 10px;">
-                    <strong>Pharmacokinetic Mechanism:</strong><br>
-                    <span style="color: rgba(255,255,255,0.85);">${i.pharmacokinetic_mechanism || 'No severe CYP450 metabolic inhibition detected.'}</span>
-                </div>
-
-                <div style="background: rgba(0,0,0,0.3); border-left: 3px solid ${badgeColor}; padding: 10px 14px; border-radius: 0 10px 10px 0; font-size: 12px; color: #fff; margin-bottom: 12px;">
-                    <strong>Clinical Action:</strong> ${i.clinical_guidance || 'Maintain recommended 2-hour window between prescription pill and botanical infusion.'}
-                </div>
-
-                ${substitutesHtml}
-
-                <button onclick="prescribeScannedDrugInteraction('${data.identified_drug}')" style="width:100%;margin-top:14px;padding:12px;background:linear-gradient(135deg,var(--accent-green),#27ae60);color:#000;border:none;border-radius:12px;font-weight:800;cursor:pointer;font-size:13.5px;">
-                    ⚡ Apply ${data.identified_drug} Safety Clearance to Dr. Herbalist
-                </button>
-            `;
-        }
-
         function prescribeScannedDrugInteraction(drugName) {
             closeDrugScannerModal();
             showSection('consultation');
@@ -8683,50 +8638,6 @@ ${recipeText}
                     submitBtn.innerHTML = '<span>Scan & Analyze Lab Results with Vision AI</span>';
                 }
             }
-        }
-
-        function renderLabBiomarkersDashboard(data) {
-            const dashboardEl = document.getElementById('lab-results-dashboard');
-            if (!dashboardEl) return;
-            dashboardEl.style.display = 'block';
-
-            const markers = data.biomarkers || [];
-            const safetyAction = data.safety_action || 'All WHO Safety Gates Passed';
-
-            dashboardEl.innerHTML = `
-                <!-- WHO Safety Banner -->
-                <div style="background: rgba(46, 204, 113, 0.1); border: 1px solid var(--accent-green); border-radius: 14px; padding: 14px; margin-bottom: 16px;">
-                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
-                        <span style="font-size: 16px;">🛡️</span>
-                        <strong style="color: #fff; font-size: 13.5px;">WHO Clinical Safety Clearance Status:</strong>
-                    </div>
-                    <div style="font-size: 12px; color: var(--accent-green); line-height: 1.4;">${safetyAction}</div>
-                </div>
-
-                <!-- Structured Biomarker Metric Cards -->
-                <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">Extracted Clinical Blood Biomarkers:</div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;">
-                    ${markers.map(m => `
-                        <div style="background: rgba(255,255,255,0.03); border: 1px solid ${m.status_color}50; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 4px;">
-                            <div style="display: flex; justify-content: space-between; align-items: center;">
-                                <strong style="font-size: 12.5px; color: #fff;">${m.name.split('(')[0].trim()}</strong>
-                                <span style="font-size: 10px; font-weight: 800; color: ${m.status_color}; background: ${m.status_color}20; padding: 2px 6px; border-radius: 6px;">${m.status}</span>
-                            </div>
-                            <div style="font-size: 18px; font-weight: 800; color: ${m.status_color}; font-family: 'Outfit', sans-serif;">
-                                ${m.value} <span style="font-size: 11px; color: var(--text-muted); font-weight: 400;">${m.unit}</span>
-                            </div>
-                            <div style="font-size: 10.5px; color: var(--text-muted);">Ref Range: ${m.ref_range}</div>
-                            <div style="font-size: 11px; color: var(--accent-gold); margin-top: 4px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 4px;">
-                                🌿 <strong>Protocol:</strong> ${m.botanical_protocol}
-                            </div>
-                        </div>
-                    `).join('')}
-                </div>
-
-                <button onclick="applyLabBiomarkersToConsultation()" style="width: 100%; padding: 12px; background: linear-gradient(135deg, var(--accent-green), #27ae60); color: #000; border: none; border-radius: 12px; font-weight: 800; cursor: pointer; font-size: 13.5px; display: flex; align-items: center; justify-content: center; gap: 8px;">
-                    <span>🌿 Apply Lab Biomarkers to Dr. Herbalist Consultation</span>
-                </button>
-            `;
         }
 
         function applyLabBiomarkersToConsultation() {
@@ -9076,117 +8987,7 @@ ${recipeText}
         }
 
         function updateAdherenceUI() {
-            // Main screen navbar container visibility
-            const navContainer = document.getElementById('adherence-nav-container');
-            const navStreakText = document.getElementById('nav-streak-text');
-            if (navContainer) {
-                navContainer.style.display = adherenceState.activated ? 'flex' : 'none';
-            }
-            if (navStreakText) {
-                navStreakText.innerText = `${adherenceState.streak}-Day Streak`;
-            }
-
-            // Sync pin toggle buttons in Modal and in Health Vault
-            const btnModalPin = document.getElementById('btn-toggle-main-pin');
-            const btnVaultPin = document.getElementById('btn-vault-toggle-pin');
-            [btnModalPin, btnVaultPin].forEach(btn => {
-                if (!btn) return;
-                if (adherenceState.activated) {
-                    btn.innerHTML = '<span style="font-size:13px;">🟢</span><span>Active on Top Bar (Click to Hide)</span>';
-                    btn.style.background = 'linear-gradient(135deg, rgba(46,204,113,0.25), rgba(39,174,96,0.15))';
-                    btn.style.borderColor = 'var(--accent-green)';
-                    btn.style.color = 'var(--accent-green)';
-                    btn.style.boxShadow = '0 0 14px rgba(46,204,113,0.25)';
-                } else {
-                    btn.innerHTML = '<span style="font-size:13px;">📌</span><span>Pin to Main Screen</span>';
-                    btn.style.background = 'linear-gradient(135deg, rgba(243,156,18,0.25), rgba(230,126,34,0.15))';
-                    btn.style.borderColor = 'var(--accent-gold)';
-                    btn.style.color = '#fff';
-                    btn.style.boxShadow = '0 0 12px rgba(243,156,18,0.2)';
-                }
-            });
-
-            // Sync Streak & Compliance in Modal
-            const streakDaysEl = document.getElementById('adherence-streak-days');
-            const todayStatusEl = document.getElementById('adherence-today-status');
-            const compliancePctEl = document.getElementById('adherence-compliance-pct');
-
-            if (streakDaysEl) streakDaysEl.innerText = adherenceState.streak;
-            const takenCount = (adherenceState.todayMorning ? 1 : 0) + (adherenceState.todayEvening ? 1 : 0);
-            if (todayStatusEl) todayStatusEl.innerText = `${takenCount} / 2 Taken`;
-
-            const compliancePct = adherenceState.streak === 0 ? (takenCount > 0 ? (takenCount === 2 ? 100 : 50) : 0) : Math.min(100, Math.round((adherenceState.streak / (adherenceState.streak + 0.3)) * 100));
-            if (compliancePctEl) compliancePctEl.innerText = `${compliancePct}%`;
-
-            // Sync Vault Metrics
-            const vaultStreakStat = document.getElementById('recovery-velocity-stat');
-            const vaultTodayStat = document.getElementById('vault-today-doses-stat');
-            if (vaultStreakStat) vaultStreakStat.innerText = `${adherenceState.streak} Days`;
-            if (vaultTodayStat) vaultTodayStat.innerText = `${takenCount} / 2 Taken`;
-
-            // Update Morning Buttons (in Modal & in Vault)
-            const btnMorning = document.getElementById('btn-log-morning');
-            const cardMorning = document.getElementById('dose-card-morning');
-            const vaultBtnMorning = document.getElementById('vault-btn-morning');
-            const vaultCardMorning = document.getElementById('vault-dose-card-morning');
-
-            [
-                { btn: btnMorning, card: cardMorning, activeLabel: '✅ Taken', inactiveLabel: '✓ Log Dose Taken' },
-                { btn: vaultBtnMorning, card: vaultCardMorning, activeLabel: '✅ Taken', inactiveLabel: '✓ Log' }
-            ].forEach(pair => {
-                if (pair.btn) {
-                    if (adherenceState.todayMorning) {
-                        pair.btn.innerText = pair.activeLabel;
-                        pair.btn.style.background = 'rgba(46,204,113,0.3)';
-                        pair.btn.style.color = '#fff';
-                        if (pair.card) pair.card.style.borderColor = 'rgba(46,204,113,0.5)';
-                    } else {
-                        pair.btn.innerText = pair.inactiveLabel;
-                        pair.btn.style.background = 'rgba(46,204,113,0.15)';
-                        pair.btn.style.color = 'var(--accent-green)';
-                        if (pair.card) pair.card.style.borderColor = 'var(--pill-border)';
-                    }
-                }
-            });
-
-            // Update Evening Buttons (in Modal & in Vault)
-            const btnEvening = document.getElementById('btn-log-evening');
-            const cardEvening = document.getElementById('dose-card-evening');
-            const vaultBtnEvening = document.getElementById('vault-btn-evening');
-            const vaultCardEvening = document.getElementById('vault-dose-card-evening');
-
-            [
-                { btn: btnEvening, card: cardEvening, activeLabel: '✅ Taken', inactiveLabel: '✓ Log Dose Taken' },
-                { btn: vaultBtnEvening, card: vaultCardEvening, activeLabel: '✅ Taken', inactiveLabel: '✓ Log' }
-            ].forEach(pair => {
-                if (pair.btn) {
-                    if (adherenceState.todayEvening) {
-                        pair.btn.innerText = pair.activeLabel;
-                        pair.btn.style.background = 'rgba(46,204,113,0.3)';
-                        pair.btn.style.color = '#fff';
-                        if (pair.card) pair.card.style.borderColor = 'rgba(46,204,113,0.5)';
-                    } else {
-                        pair.btn.innerText = pair.inactiveLabel;
-                        pair.btn.style.background = 'rgba(46,204,113,0.15)';
-                        pair.btn.style.color = 'var(--accent-green)';
-                        if (pair.card) pair.card.style.borderColor = 'var(--pill-border)';
-                    }
-                }
-            });
-
-            // Update Push Button
-            const btnPush = document.getElementById('btn-enable-push');
-            if (btnPush) {
-                if (adherenceState.pushEnabled && Notification.permission === 'granted') {
-                    btnPush.innerText = '🔔 Push Active';
-                    btnPush.style.background = 'rgba(46,204,113,0.2)';
-                    btnPush.style.color = 'var(--accent-green)';
-                    btnPush.style.borderColor = 'var(--accent-green)';
-                } else {
-                    btnPush.innerText = 'Enable Push Notifications';
-                }
-            }
-
+            window.HerbalistAdherenceUI.renderDashboard(adherenceState);
             renderAdherenceCalendar();
         }
 
@@ -9269,31 +9070,7 @@ ${recipeText}
         }
 
         function renderAdherenceCalendar() {
-            const container = document.getElementById('adherence-week-calendar');
-            if (!container) return;
-
-            const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-            const todayIdx = (new Date().getDay() + 6) % 7; // Mon=0, Sun=6
-
-            // Update current day history state
-            if (!adherenceState.history) adherenceState.history = {};
-            if (adherenceState.todayMorning || adherenceState.todayEvening) {
-                adherenceState.history[days[todayIdx]] = true;
-            }
-
-            container.innerHTML = days.map((day, idx) => {
-                const isCompleted = adherenceState.history && adherenceState.history[day] === true;
-                const isToday = idx === todayIdx;
-
-                return `
-                    <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 12px; background: ${isToday ? 'rgba(46,204,113,0.15)' : 'rgba(255,255,255,0.03)'}; border: 1px solid ${isToday ? 'var(--accent-green)' : 'rgba(255,255,255,0.06)'};">
-                        <span style="font-size: 10px; color: ${isToday ? 'var(--accent-green)' : 'var(--text-muted)'}; font-weight: 700;">${day}</span>
-                        <div style="width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; background: ${isCompleted ? 'rgba(46,204,113,0.2)' : 'rgba(255,255,255,0.05)'}; color: ${isCompleted ? '#2ecc71' : 'var(--text-muted)'}; border: 1px solid ${isCompleted ? '#2ecc71' : 'transparent'};">
-                            ${isCompleted ? '✓' : '•'}
-                        </div>
-                    </div>
-                `;
-            }).join('');
+            window.HerbalistAdherenceUI.renderCalendar(adherenceState);
         }
 
         // Global window bindings for adherence system
@@ -9601,25 +9378,10 @@ ${recipeText}
                 const res = await fetch(`/api/rag/search?query=${encodeURIComponent(query)}`);
                 if (res.ok) {
                     const data = await res.json();
-                    if (data.citations && data.citations.length > 0) {
-                        container.innerHTML = data.citations.map(c => `
-                            <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(46,204,113,0.2);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px;">
-                                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
-                                    <h4 style="font-family:'Outfit',sans-serif;font-size:15px;color:#ffffff;margin:0;line-height:1.4;">${c.title}</h4>
-                                    <span style="background:rgba(46,204,113,0.12);border:1px solid rgba(46,204,113,0.3);color:var(--accent-green);font-size:10px;font-weight:700;padding:3px 8px;border-radius:8px;white-space:nowrap;">${c.evidence_level}</span>
-                                </div>
-                                <div style="font-size:12px;color:var(--accent-gold);font-style:italic;">
-                                    📖 Journal: ${c.journal} • PMID: ${c.pmid} • DOI: ${c.doi}
-                                </div>
-                                <div style="font-size:12px;color:rgba(255,255,255,0.8);line-height:1.5;background:rgba(0,0,0,0.3);padding:10px 12px;border-radius:10px;">
-                                    🔬 <strong>Key Scientific Findings:</strong> ${c.key_findings}
-                                </div>
-                            </div>
-                        `).join('');
-                        return;
-                    }
+                    window.HerbalistLibraryUI.renderRagCitations(container, data.citations || []);
+                    return;
                 }
-                container.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:40px;">No PubMed citations found matching search query.</div>';
+                window.HerbalistLibraryUI.renderRagCitations(container, []);
             } catch (e) {
                 container.innerHTML = '<div style="color:var(--danger);text-align:center;padding:40px;">Could not connect to Qdrant RAG Library.</div>';
             }
@@ -9639,34 +9401,10 @@ ${recipeText}
                 const res = await fetch(url);
                 if (res.ok) {
                     const data = await res.json();
-                    if (data.herbs && data.herbs.length > 0) {
-                        gridEl.innerHTML = data.herbs.map(h => `
-                            <div style="background:rgba(13,24,17,0.75);border:1px solid rgba(46,204,113,0.22);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:10px;transition:all 0.2s ease;box-shadow:0 8px 24px rgba(0,0,0,0.3);" onmouseover="this.style.borderColor='var(--accent-green)';" onmouseout="this.style.borderColor='rgba(46,204,113,0.22)';">
-                                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-                                    <div>
-                                        <h4 style="font-family:'Outfit',sans-serif;font-size:16px;color:#ffffff;margin-bottom:2px;font-weight:700;">${h.common_name}</h4>
-                                        <div style="font-size:12px;font-style:italic;color:var(--accent-green);">${h.botanical_name}</div>
-                                    </div>
-                                    <span style="background:rgba(46,204,113,0.12);border:1px solid rgba(46,204,113,0.3);color:var(--accent-green);font-size:10px;font-weight:700;padding:3px 8px;border-radius:10px;white-space:nowrap;">${h.category}</span>
-                                </div>
-                                <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:2px;">
-                                    ${(h.active_bioactives || ['Bioactive Metabolites']).map(b => `<span style="font-size:10px;padding:2px 7px;border-radius:6px;background:rgba(243,156,18,0.12);border:1px solid rgba(243,156,18,0.3);color:var(--accent-gold);font-weight:600;">✨ ${b}</span>`).join('')}
-                                </div>
-                                <div style="font-size:12px;color:rgba(255,255,255,0.75);line-height:1.4;">
-                                    <strong style="color:var(--text-main);">Indications:</strong> ${h.clinical_indications ? h.clinical_indications.join(', ') : 'General Wellness'}
-                                </div>
-                                <div style="font-size:11px;color:var(--text-muted);background:rgba(0,0,0,0.35);padding:8px 10px;border-radius:8px;margin-top:auto;">
-                                    🥄 <strong>Kitchen Dose:</strong> ${h.household_measurement || '1 teacup infusion'}
-                                </div>
-                                <button onclick="prescribeHerbFromCatalog('${h.common_name}', '${h.botanical_name}')" style="width:100%;padding:9px;background:linear-gradient(135deg,var(--accent-green),#27ae60);color:#000;border:none;border-radius:10px;font-weight:700;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">
-                                    🌿 Consult Herbalist with ${h.common_name}
-                                </button>
-                            </div>
-                        `).join('');
-                        return;
-                    }
+                    window.HerbalistLibraryUI.renderPharmacopeiaGrid(gridEl, data.herbs || []);
+                    return;
                 }
-                gridEl.innerHTML = '<div style="color:var(--text-muted);grid-column:1/-1;text-align:center;padding:40px;">No medicinal herbs found matching filter criteria.</div>';
+                window.HerbalistLibraryUI.renderPharmacopeiaGrid(gridEl, []);
             } catch (e) {
                 console.error("Pharmacopeia load error:", e);
                 gridEl.innerHTML = '<div style="color:var(--danger);grid-column:1/-1;text-align:center;padding:40px;">Could not connect to Pharmacopeia server. Please ensure backend is running.</div>';

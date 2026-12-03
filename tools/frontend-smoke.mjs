@@ -838,6 +838,71 @@ try {
     throw new Error('Clinician Dashboard or Patient Care Suite controls did not preserve expected behavior.');
   }
 
+  const adherenceDiagnosticsLibraryState = await page.evaluate(() => {
+    window.HerbalistAdherenceUI?.renderDashboard({
+      activated: true,
+      streak: 5,
+      todayMorning: true,
+      todayEvening: false,
+      pushEnabled: false,
+    });
+    const navStreak = document.getElementById('nav-streak-text')?.textContent || '';
+    const streakDays = document.getElementById('adherence-streak-days')?.textContent || '';
+    window.HerbalistAdherenceUI?.renderCalendar({
+      todayMorning: true,
+      todayEvening: false,
+      history: { Mon: true },
+    });
+    const calendarHtml = document.getElementById('adherence-week-calendar')?.innerHTML || '';
+
+    window.renderDrugScanResults({
+      identified_drug: 'Warfarin Smoke',
+      confidence_score: 99,
+      interaction: { risk_level: 'CAUTION', color_code: '#f39c12', clinical_guidance: 'Monitor INR closely.' },
+      botanical_substitute: { botanical_substitutes: [{ name: 'Ginger', botanical: 'Zingiber officinale', active_constituent: 'Gingerols' }] },
+    });
+    const drugText = document.getElementById('drug-scanner-results')?.textContent || '';
+
+    window.renderLabBiomarkersDashboard({
+      safety_action: 'Hepatic Enzymes Normal',
+      biomarkers: [{ name: 'ALT (SGPT)', status: 'NORMAL', status_color: '#2ecc71', value: '22', unit: 'U/L', ref_range: '7-56', botanical_protocol: 'Silymarin maintenance' }],
+    });
+    const labText = document.getElementById('lab-results-dashboard')?.textContent || '';
+
+    const ragGrid = document.getElementById('rag-results-grid');
+    window.HerbalistLibraryUI?.renderRagCitations(ragGrid, [{
+      title: 'Smoke Curcumin Trial',
+      evidence_level: 'Level A',
+      journal: 'Phytotherapy Research',
+      pmid: '999999',
+      doi: '10.1000/smoke',
+      key_findings: 'Reduced inflammatory cytokines.',
+    }]);
+    const ragOk = !ragGrid || ragGrid.textContent.includes('Smoke Curcumin Trial');
+
+    const pharmaGrid = document.getElementById('pharma-grid');
+    window.HerbalistLibraryUI?.renderPharmacopeiaGrid(pharmaGrid, [{
+      common_name: 'Turmeric',
+      botanical_name: 'Curcuma longa',
+      category: 'Anti-Inflammatory',
+      active_bioactives: ['Curcumin'],
+      clinical_indications: ['Arthritis'],
+      household_measurement: '1 tsp in warm milk',
+    }]);
+    const pharmaOk = !pharmaGrid || pharmaGrid.textContent.includes('Curcuma longa');
+
+    return navStreak.includes('5-Day Streak')
+      && streakDays === '5'
+      && calendarHtml.includes('Mon')
+      && drugText.includes('Warfarin Smoke')
+      && labText.includes('Hepatic Enzymes Normal')
+      && ragOk
+      && pharmaOk;
+  });
+  if (!adherenceDiagnosticsLibraryState) {
+    throw new Error('Adherence UI, Diagnostics dashboards, or Library renderers did not preserve expected output.');
+  }
+
   const canvasState = await page.evaluate(() => {
     const prescription = {
       primary_diagnosis: 'Smoke Test Diagnosis',
