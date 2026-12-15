@@ -38,6 +38,7 @@ async function resolvePlaywrightEntry() {
   );
 }
 
+console.log('Locating browser test runner...');
 const playwrightEntry = await resolvePlaywrightEntry();
 
 const { chromium } = await import(pathToFileURL(playwrightEntry).href);
@@ -69,7 +70,14 @@ const server = createServer(async (request, response) => {
 
 await new Promise((resolveServer) => server.listen(0, '127.0.0.1', resolveServer));
 const { port } = server.address();
-const browser = await chromium.launch({ headless: true });
+console.log('Launching browser...');
+let browser;
+try {
+  browser = await chromium.launch({ headless: true, timeout: 60000 });
+} catch (error) {
+  server.close();
+  throw new Error('Browser launch failed; check the Playwright Chromium installation and system resources.', { cause: error });
+}
 
 try {
   const page = await browser.newPage();
@@ -89,6 +97,7 @@ try {
   // The current production document is intentionally large during migration.
   // Wait for the initial response, then wait for the specific modular APIs
   // under test instead of treating DOMContentLoaded as a 10-second requirement.
+  console.log('Loading application...');
   await page.goto(`http://127.0.0.1:${port}/index.html`, { waitUntil: 'commit', timeout: 90000 });
   const requiredApis = [
     'showToast', 'toggleSidebar', 'changeClinicalModality', 'openAuthModal',
@@ -127,6 +136,8 @@ try {
     readiness.pageErrors = pageErrors;
     throw new Error(`Frontend readiness failed: ${JSON.stringify(readiness)}`, { cause: error });
   }
+
+  console.log('Application ready; checking controls...');
 
   await page.evaluate(() => window.showToast('Modular toast smoke check', 'success', 5000));
   await page.waitForSelector('.herbalist-modern-toast');
@@ -168,6 +179,20 @@ try {
   if (authState.user?.email !== 'smoke@example.test' || authState.token !== null) {
     throw new Error(`Auth read helpers did not preserve the stored account state: ${JSON.stringify(authState)}`);
   }
+  const authErrorState = await page.evaluate(() => {
+    const originalTab = window.currentAuthTab;
+    const format = window.HerbalistAuthErrorUI.formatFirebaseError;
+    window.currentAuthTab = 'login';
+    const login = format({ code: 'auth/wrong-password' });
+    window.currentAuthTab = 'register';
+    const register = format({ message: 'invalid-credential' });
+    const network = format({ code: 'auth/network-request-failed' });
+    const fallback = format({ message: 'Custom error' });
+    window.currentAuthTab = originalTab;
+    return login.includes('Incorrect email or password') && register.includes('Invalid credentials')
+      && network.includes('Network error') && fallback === 'Custom error';
+  });
+  if (!authErrorState) throw new Error('Authentication error formatting changed.');
   const newChatState = await page.evaluate(() => {
     window.startNewChat();
     return {
@@ -363,7 +388,8 @@ try {
   if (!attachmentPopoverState) {
     throw new Error('Attachment popover controls did not preserve menu state.');
   }
-  const customDialogState = await page.evaluate(async () => {
+  console.log('Checking custom dialog flows...');
+  const customDialogState = await Promise.race([page.evaluate(async () => {
     const container = document.getElementById('custom-dialog-container');
     const confirmedPromise = window.showCustomConfirm({ title: 'Smoke confirm', isDestructive: false });
     const confirmButton = document.getElementById('custom-dialog-confirm-btn');
@@ -384,7 +410,7 @@ try {
       && input.value === '  smoke title  '
       && prompted === 'smoke title'
       && alertShown && container.style.display === 'none';
-  });
+  }), new Promise((_, reject) => setTimeout(() => reject(new Error('Custom dialog flow timed out.')), 15000))]);
   if (!customDialogState) {
     throw new Error('Custom dialog controls did not preserve confirm, prompt, and alert flows.');
   }
@@ -419,6 +445,73 @@ try {
   if (!textareaSizingState) {
     throw new Error('Textarea auto-expand control did not preserve sizing behavior.');
   }
+  const chatKeyboardState = await page.evaluate(() => {
+    let submitted = 0;
+    let prevented = 0;
+    const handle = window.HerbalistTextareaUI.handleChatKeyPress;
+    const event = (key, shiftKey) => ({ key, shiftKey, preventDefault() { prevented += 1; } });
+    handle(event('Enter', false), () => { submitted += 1; });
+    handle(event('Enter', true), () => { submitted += 1; });
+    handle(event('a', false), () => { submitted += 1; });
+    return submitted === 1 && prevented === 1;
+  });
+  if (!chatKeyboardState) throw new Error('Chat keyboard controls did not preserve Enter and Shift+Enter behavior.');
+  const bubbleViewState = await page.evaluate(() => {
+    const existing = document.getElementById('chat-feed');
+    const oldId = existing?.id;
+    if (existing) existing.removeAttribute('id');
+    const area = document.createElement('div');
+    area.className = 'view-scroll-area';
+    area.innerHTML = '<div id="chat-feed"></div>';
+    document.body.appendChild(area);
+    try {
+      const ui = window.HerbalistChatBubbleUI;
+      ui.appendBubbleView('patient', '<p>Patient message</p>', false, null);
+      ui.appendBubbleView('doctor', '<p>Doctor message</p>', false, { name: 'English', flag: 'UK' });
+      ui.appendBubbleView('doctor', '<p>Restored message</p>', true, null);
+      const bubbles = area.querySelectorAll('.chat-bubble');
+      const valid = bubbles.length === 3 && bubbles[0].textContent.includes('Patient message')
+        && !bubbles[0].querySelector('.bubble-audio-btn')
+        && bubbles[1].querySelector('.bubble-audio-btn')?.title.includes('English')
+        && !bubbles[2].querySelector('.bubble-audio-btn');
+      bubbles[2].innerHTML = '<span id="smoke-typing-indicator">Thinking</span>';
+      ui.removeTypingIndicator('smoke-typing-indicator');
+      ui.removeTypingIndicator('missing-indicator');
+      return valid && area.querySelectorAll('.chat-bubble').length === 2;
+    } finally {
+      area.remove();
+      if (existing) existing.id = oldId;
+    }
+  });
+  if (!bubbleViewState) throw new Error('Chat bubble presentation changed.');
+  const restoreSidebarState = await page.evaluate(() => {
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('mobile-overlay');
+    if (!sidebar || !overlay) return false;
+    const originalWidth = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+    const sidebarClass = sidebar.className;
+    const overlayClass = overlay.className;
+    try {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 768 });
+      sidebar.classList.add('mobile-open');
+      sidebar.classList.remove('collapsed');
+      overlay.classList.add('active');
+      window.HerbalistChatSessionUI.closeSidebarAfterRestore();
+      const mobile = !sidebar.classList.contains('mobile-open') && sidebar.classList.contains('collapsed')
+        && !overlay.classList.contains('active');
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 769 });
+      sidebar.classList.add('mobile-open');
+      overlay.classList.add('active');
+      window.HerbalistChatSessionUI.closeSidebarAfterRestore();
+      return mobile && sidebar.classList.contains('mobile-open') && overlay.classList.contains('active');
+    } finally {
+      sidebar.className = sidebarClass;
+      overlay.className = overlayClass;
+      if (originalWidth) Object.defineProperty(window, 'innerWidth', originalWidth);
+      else delete window.innerWidth;
+    }
+  });
+  if (!restoreSidebarState) throw new Error('Restored consultation sidebar behavior changed.');
   const newChatViewState = await page.evaluate(() => {
     const feed = document.getElementById('chat-feed');
     const hero = document.getElementById('hero-welcome');
@@ -479,6 +572,115 @@ try {
   if (!chatSessionTitleState) {
     throw new Error('Chat session title derivation did not preserve title precedence and truncation.');
   }
+  const restoredMessagesState = await page.evaluate(() => {
+    const input = [
+      { role: 'patient', html: '<p>My symptoms remain</p>', timestamp: 1 },
+      { role: 'doctor', html: '<p>Clinical response</p><span id="streaming-badge-1">Live</span>LIVE STREAM', timestamp: 2 },
+      { role: 'doctor', html: '<div class="typing-dots">Thinking</div>' },
+    ];
+    const result = window.HerbalistChatSessionRestore.sanitizeRestoredMessages(input);
+    return result.length === 2 && result[0].html === input[0].html
+      && result[1].html === '<p>Clinical response</p>' && result[1].timestamp === 2
+      && input[1].html.includes('streaming-badge-1');
+  });
+  if (!restoredMessagesState) {
+    throw new Error('Restored-message cleanup did not preserve genuine messages and metadata.');
+  }
+  const dataReadState = await page.evaluate(async () => {
+    const originalFetch = window.fetch;
+    const requests = [];
+    window.fetch = async (url) => {
+      requests.push(url);
+      return { ok: true, json: async () => url === '/api/recents'
+        ? { recents: [{ case_id: 'case-1', symptoms: 'stored symptoms' }] }
+        : { logs: [{ severity_score: 3 }] } };
+    };
+    try {
+      const found = await window.HerbalistFrontendDataReads.findRecentCase('case-1');
+      const missing = await window.HerbalistFrontendDataReads.findRecentCase('missing');
+      const timeline = await window.HerbalistFrontendDataReads.fetchRecoveryTimeline('prof_primary');
+      return found?.symptoms === 'stored symptoms' && missing === undefined
+        && timeline.logs[0].severity_score === 3
+        && requests[2] === '/api/recovery-timeline?profile_id=prof_primary';
+    } finally { window.fetch = originalFetch; }
+  });
+  if (!dataReadState) throw new Error('Recent-case or recovery-timeline read behavior changed.');
+  const clinicalRequestState = await page.evaluate(async () => {
+    const originalFetch = window.fetch;
+    const calls = [];
+    const response = { ok: true, status: 200 };
+    window.fetch = async (url, options) => { calls.push({ url, options }); return response; };
+    try {
+      const lab = { patient_id: 'PATIENT_GUEST', file_base64: 'test-data', file_name: 'test.pdf', mime_type: 'application/pdf' };
+      const checkin = { profile_id: 'prof_primary', severity_score: 3, notes: 'test note' };
+      const labResponse = await window.HerbalistClinicalDataRequests.submitLabResults(lab);
+      const checkinResponse = await window.HerbalistClinicalDataRequests.submitRecoveryCheckin(checkin);
+      const voice = { complaint: 'test symptom', session_id: 'voice-test' };
+      const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer test-token' };
+      const voiceResponse = await window.HerbalistClinicalDataRequests.submitVoiceDiagnosis(voice, headers);
+      const streamResponse = await window.HerbalistClinicalDataRequests.submitStreamingDiagnosis(voice, headers);
+      return labResponse === response && checkinResponse === response
+        && voiceResponse === response && streamResponse === response
+        && calls[0].url === '/api/upload-lab-results' && calls[1].url === '/api/recovery-timeline/log'
+        && calls[2].url === '/api/diagnose' && calls[2].options.headers.Authorization === 'Bearer test-token'
+        && calls[3].url === '/api/diagnose/stream' && calls[3].options.credentials === 'same-origin'
+        && calls[3].options.headers.Authorization === 'Bearer test-token' && calls[3].options.body === JSON.stringify(voice)
+        && calls.every((call) => call.options.method === 'POST' && call.options.headers['Content-Type'] === 'application/json')
+        && calls[0].options.body === JSON.stringify(lab) && calls[1].options.body === JSON.stringify(checkin)
+        && calls[2].options.body === JSON.stringify(voice);
+    } finally { window.fetch = originalFetch; }
+  });
+  if (!clinicalRequestState) throw new Error('Lab or recovery request transport changed.');
+  const streamParserState = await page.evaluate(() => {
+    const parse = window.HerbalistChatStreamParser.parseEventBlock;
+    const text = parse('event: text_chunk\ndata: {"text":"hello"}');
+    const defaultEvent = parse('data: {"value":1}');
+    const invalid = parse('event: thought\ndata: {invalid');
+    const buffer = window.HerbalistChatStreamParser.createBlockBuffer();
+    const first = buffer.push('event: text_chunk\ndata: {"text":"hel');
+    const second = buffer.push('lo"}\n\nevent: thought\ndata: {}\n\npartial');
+    const third = buffer.push(' tail\n\n');
+    const takeSentence = window.HerbalistChatStreamParser.takeFirstSentence;
+    const isEventStream = window.HerbalistChatStreamParser.isEventStreamResponse;
+    const response = (ok, body, contentType) => ({ ok, body, headers: { get: () => contentType } });
+    const partialSentence = takeSentence('Still speaking');
+    const completeSentence = takeSentence('First sentence. Next sentence!');
+    return text.eventType === 'text_chunk' && text.data.text === 'hello'
+      && defaultEvent.eventType === 'message' && defaultEvent.data.value === 1
+      && invalid.eventType === 'thought' && Object.keys(invalid.data).length === 0
+      && parse('  ') === null && first.length === 0 && second.length === 2
+      && parse(second[0]).data.text === 'hello' && parse(second[1]).eventType === 'thought'
+      && third.length === 1 && third[0] === 'partial tail'
+      && partialSentence.sentence === null && partialSentence.remaining === 'Still speaking'
+      && completeSentence.sentence === 'First sentence.' && completeSentence.remaining === ' Next sentence!'
+      && isEventStream(response(true, {}, 'text/event-stream; charset=utf-8'))
+      && !isEventStream(response(false, {}, 'text/event-stream'))
+      && !isEventStream(response(true, null, 'text/event-stream'))
+      && !isEventStream(response(true, {}, 'application/json'));
+  });
+  if (!streamParserState) throw new Error('Chat stream event parsing changed.');
+  const speechQueueState = await page.evaluate(() => {
+    if (!window.speechSynthesis) return false;
+    const originalSpeak = window.speechSynthesis.speak;
+    const originalUtterance = window.SpeechSynthesisUtterance;
+    const spoken = [];
+    try {
+      window.SpeechSynthesisUtterance = function(text) { this.text = text; };
+      window.speechSynthesis.speak = (utterance) => spoken.push(utterance);
+      window.HerbalistChatStreamSpeech.enqueueStreamSentence('<b>First</b> sentence.');
+      window.HerbalistChatStreamSpeech.enqueueStreamSentence('**Second** sentence!');
+      const firstOnly = spoken.length === 1 && spoken[0].text === 'First sentence.';
+      spoken[0].onend();
+      const secondStarted = spoken.length === 2 && spoken[1].text === 'Second sentence!';
+      spoken[1].onerror();
+      return firstOnly && secondStarted;
+    } finally {
+      window.speechSynthesis.speak = originalSpeak;
+      window.SpeechSynthesisUtterance = originalUtterance;
+    }
+  });
+  if (!speechQueueState) throw new Error('Streamed speech queue did not preserve ordering and cleanup.');
+  console.log('Chat restore cleanup check passed.');
   const chatContextMenuState = await page.evaluate(() => {
     const menu = document.getElementById('context-menu');
     if (!menu || typeof window.openContextMenu !== 'function') return false;
@@ -519,6 +721,64 @@ try {
   if (!profileFormState) {
     throw new Error('Profile form toggle did not preserve visibility behavior.');
   }
+  const patientHeaderState = await page.evaluate(() => {
+    const existing = document.getElementById('recovery-active-patient-name');
+    const previousId = existing?.id;
+    if (existing) existing.id = '';
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML = '<span id="recovery-active-patient-name"></span><span></span>';
+    document.body.appendChild(wrapper);
+    window.HerbalistProfileUI.renderActivePatientHeader({ full_name: 'Test Patient (Primary)', weight_kg: 70, age: 30 });
+    const valid = wrapper.firstElementChild.innerText === 'Test Patient'
+      && wrapper.lastElementChild.innerText === '70 kg • Age 30';
+    wrapper.remove();
+    if (existing) existing.id = previousId;
+    return valid;
+  });
+  if (!patientHeaderState) throw new Error('Active patient header did not preserve profile presentation.');
+  const migratedFlowUiState = await page.evaluate(() => {
+    const ids = ['recovery-velocity-stat', 'recovery-severity-stat', 'recovery-status-label',
+      'recovery-tapering-text', 'lab-preview-img', 'lab-preview-container', 'lab-file-name',
+      'telehealth-persona-label', 'caption-speaker-label'];
+    const old = ids.map((id) => document.getElementById(id));
+    old.forEach((element) => { if (element) element.removeAttribute('id'); });
+    const nodes = ids.map((id) => {
+      const element = document.createElement(id === 'lab-preview-img' ? 'img' : 'div');
+      element.id = id;
+      document.body.appendChild(element);
+      return element;
+    });
+    try {
+      window.HerbalistRecoverySummaryUI.renderRecoverySummary({ recovery_velocity_percent: 42, current_severity: 3, tapering_recommendation: 'Review' });
+      window.HerbalistLabPreviewUI.renderSelectedLabPreview('data:image/png;base64,AA==', 'report.png');
+      window.HerbalistTelehealthStatusUI.renderPersonaLabels({ title: 'Specialist', name: 'Doctor' });
+      return nodes[0].innerText === '42%' && nodes[1].innerText === '3 / 10'
+        && nodes[2].innerText === 'Resolution Rate' && nodes[3].innerText === 'Review'
+        && nodes[4].src === 'data:image/png;base64,AA==' && nodes[5].style.display === 'block'
+        && nodes[6].innerText === 'report.png' && nodes[7].innerText === 'Specialist'
+        && nodes[8].innerText === 'Doctor (Live Voice)';
+    } finally {
+      nodes.forEach((node) => node.remove());
+      old.forEach((element, index) => { if (element) element.id = ids[index]; });
+    }
+  });
+  if (!migratedFlowUiState) throw new Error('Recovery, lab preview, or telehealth persona rendering changed.');
+  const scaleStatusState = await page.evaluate(() => {
+    const existing = document.getElementById('scale-connection-status');
+    const previousId = existing?.id;
+    if (existing) existing.id = '';
+    const status = document.createElement('div');
+    status.id = 'scale-connection-status';
+    document.body.appendChild(status);
+    window.HerbalistScaleStatusUI.renderConnectionStatus(true);
+    const connected = status.innerText.includes('Connected (BLE GATT 0x181D Stream Active)');
+    window.HerbalistScaleStatusUI.renderConnectionStatus(false);
+    const disconnected = status.innerText === 'Status: Disconnected (Click Pair Scale to Connect)';
+    status.remove();
+    if (existing) existing.id = previousId;
+    return connected && disconnected;
+  });
+  if (!scaleStatusState) throw new Error('Smart-scale status presentation changed.');
   const signoutModalState = await page.evaluate(() => {
     const modal = document.getElementById('signout-confirm-modal');
     if (!modal) return false;

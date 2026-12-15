@@ -24,5 +24,12 @@
         else if (type === 'danger') el.style.color = '#e74c3c';
     }
 
-    window.HerbalistTelehealthStatusUI = { setOrbState, updateTelehealthStatus };
+    function renderPersonaLabels(selected) {
+        const personaLabel = document.getElementById('telehealth-persona-label');
+        const captionsSpeaker = document.getElementById('caption-speaker-label');
+        if (personaLabel) personaLabel.innerText = selected.title;
+        if (captionsSpeaker) captionsSpeaker.innerText = `${selected.name} (Live Voice)`;
+    }
+
+    window.HerbalistTelehealthStatusUI = { setOrbState, updateTelehealthStatus, renderPersonaLabels };
 })(window);

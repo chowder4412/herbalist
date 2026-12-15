@@ -12,5 +12,13 @@
         el.style.height = Math.min(el.scrollHeight, 120) + 'px';
     }
 
+    function handleChatKeyPress(event, submit) {
+        if (event.key === 'Enter' && !event.shiftKey) {
+            event.preventDefault();
+            submit();
+        }
+    }
+
     window.autoExpandTextarea = autoExpandTextarea;
+    window.HerbalistTextareaUI = { handleChatKeyPress };
 })(window);

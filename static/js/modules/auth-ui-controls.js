@@ -24,6 +24,32 @@
         }
     }
 
+    function formatFirebaseError(err) {
+        if (!err) return 'Authentication error. Please try again.';
+        const code = err.code || '';
+        const msg = err.message || '';
+        const invalidCredentials = () => window.currentAuthTab === 'login'
+            ? '⚠️ Incorrect email or password. If you do not have an account yet, click "Create Account" above.'
+            : '⚠️ Invalid credentials. Please check your email and password.';
+        switch (code) {
+            case 'auth/invalid-credential':
+            case 'auth/wrong-password':
+            case 'auth/user-not-found': return invalidCredentials();
+            case 'auth/email-already-in-use': return '⚠️ An account with this email already exists. Click "Sign In" above to log in.';
+            case 'auth/weak-password': return '⚠️ Password should be at least 6 characters long.';
+            case 'auth/invalid-email': return '⚠️ Please enter a valid email address.';
+            case 'auth/too-many-requests': return '⚠️ Too many unsuccessful attempts. Please wait a moment or click "Forgot Password".';
+            case 'auth/user-disabled': return '⚠️ This account has been disabled. Please contact support.';
+            case 'auth/popup-closed-by-user': return '⚠️ Google sign-in window was closed before completion.';
+            case 'auth/network-request-failed': return '⚠️ Network error. Please check your internet connection.';
+            case 'auth/invalid-api-key':
+            case 'auth/api-key-not-valid.': return '⚠️ Firebase API Key needs to be configured in your project settings.';
+            default:
+                if (msg.includes('auth/invalid-credential') || msg.includes('invalid-credential')) return invalidCredentials();
+                return msg || 'Authentication error. Please try again.';
+        }
+    }
+
     function resetAuthModalFields() {
         ['auth-email', 'auth-password', 'auth-name', 'forgot-email-input'].forEach(id => {
             const el = document.getElementById(id);
@@ -107,6 +133,7 @@
 
     window.HerbalistAuthUI = { showVerificationBanner };
     window.toggleAuthPasswordVisibility = toggleAuthPasswordVisibility;
+    window.HerbalistAuthErrorUI = { formatFirebaseError };
     window.resetAuthModalFields = resetAuthModalFields;
     window.switchAuthTab = switchAuthTab;
     window.openAuthModal = openAuthModal;

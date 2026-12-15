@@ -14,6 +14,13 @@
         document.getElementById('lab-upload-modal')?.classList.remove('active');
     }
 
+    function renderSelectedLabPreview(dataUrl, fileName) {
+        document.getElementById('lab-preview-img').src = dataUrl;
+        document.getElementById('lab-preview-container').style.display = 'block';
+        document.getElementById('lab-file-name').innerText = fileName;
+    }
+
     window.openLabUploadModal = openLabUploadModal;
     window.closeLabUploadModal = closeLabUploadModal;
+    window.HerbalistLabPreviewUI = { renderSelectedLabPreview };
 })(window);

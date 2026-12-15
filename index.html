@@ -4448,6 +4448,12 @@
     <script src="/static/js/modules/textarea-autoexpand.js"></script>
     <script src="/static/js/modules/disclaimer-banner-controls.js"></script>
     <script src="/static/js/modules/profile-form-controls.js"></script>
+    <script src="/static/js/modules/scale-status-ui.js"></script>
+    <script src="/static/js/modules/frontend-data-reads.js"></script>
+    <script src="/static/js/modules/clinical-data-requests.js"></script>
+    <script src="/static/js/modules/chat-stream-parser.js"></script>
+    <script src="/static/js/modules/chat-stream-speech.js"></script>
+    <script src="/static/js/modules/chat-bubble-ui.js"></script>
     <script src="/static/js/modules/signout-modal-controls.js"></script>
     <script src="/static/js/modules/voice-toggle-ui.js"></script>
     <script src="/static/js/modules/telehealth-status-ui.js"></script>
@@ -5456,10 +5462,7 @@
         }
 
         function handleKeyPress(e) {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                submitQuery();
-            }
+            return window.HerbalistTextareaUI.handleChatKeyPress(e, submitQuery);
         }
 
         // ══════════════════════════════════════════════════════════════
@@ -5779,17 +5782,13 @@
                 const headers = { 'Content-Type': 'application/json' };
                 if (token) headers['Authorization'] = `Bearer ${token}`;
 
-                const res = await fetch('/api/diagnose', {
-                    method: 'POST',
-                    headers,
-                    body: JSON.stringify({
+                const res = await window.HerbalistClinicalDataRequests.submitVoiceDiagnosis({
                         complaint: spokenText,
                         session_id: currentSessionId,
                         age: 30,
                         gender: 'Male',
                         weight_kg: 70.0
-                    })
-                });
+                }, headers);
 
                 if (res.ok) {
                     const data = await res.json();
@@ -6025,35 +6024,9 @@
         /* ══════ Markdown-lite Renderer ══════ */
         /* ══════ Append a chat bubble to the feed ══════ */
         function appendBubble(role, html, skipPersist = false) {
-            const feed = document.getElementById('chat-feed');
-            if (!feed) return;
-            const scrollArea = feed.closest('.view-scroll-area') || feed.parentElement;
-            const bubble = document.createElement('div');
-            bubble.className = 'chat-bubble';
-            bubble.style.cssText = role === 'patient'
-                ? 'background: rgba(255,255,255,0.06); padding: 14px 20px; border-radius: 18px 18px 4px 18px; align-self: flex-end; max-width: 78%; animation: fadeSlideIn 0.35s ease;'
-                : 'background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 4px 20px 20px 20px; padding: 20px 24px; max-width: 85%; align-self: flex-start; animation: fadeSlideIn 0.4s ease;';
-
-            // If doctor role, attach a clean on-demand audio readout button
-            let contentHtml = html;
-            if (role !== 'patient' && !skipPersist) {
-                const langProf = CHAT_VOICE_PROFILES[currentChatVoiceLang] || CHAT_VOICE_PROFILES['en'];
-                contentHtml += `
-                    <div style="display: flex; gap: 8px; align-items: center; margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 8px;">
-                        <button class="bubble-audio-btn" onclick="speakDoctorMessageInSelectedLanguage(this.closest('.chat-bubble').innerText)" title="Listen to doctor's response out loud in ${langProf.name}">
-                            <span>🔊</span><span>Listen (${langProf.flag} ${langProf.name})</span>
-                        </button>
-                    </div>
-                `;
-            }
-
-            bubble.innerHTML = contentHtml;
-            feed.appendChild(bubble);
-
-            // Scroll the actual scrollable container, not the chat-feed div itself
-            if (scrollArea) {
-                scrollArea.scrollTop = scrollArea.scrollHeight;
-            }
+            const langProf = role !== 'patient' && !skipPersist
+                ? CHAT_VOICE_PROFILES[currentChatVoiceLang] || CHAT_VOICE_PROFILES['en'] : null;
+            if (!window.HerbalistChatBubbleUI.appendBubbleView(role, html, skipPersist, langProf)) return;
 
             if (!skipPersist) {
                 currentChatMessages.push({ role, html, timestamp: Date.now() });
@@ -6214,21 +6187,12 @@
 
             try {
                 // Attempt SSE Streaming Consultation Endpoint
-                const response = await fetch('/api/diagnose/stream', {
-                    method: 'POST',
-                    headers: headers,
-                    credentials: 'same-origin',
-                    body: JSON.stringify(requestPayload)
-                });
+                const response = await window.HerbalistClinicalDataRequests.submitStreamingDiagnosis(requestPayload, headers);
 
                 // Remove typing indicator safely
-                const typingEl = document.getElementById(typingId);
-                if (typingEl) {
-                    const bubble = typingEl.closest('.chat-bubble') || typingEl.parentElement;
-                    if (bubble) bubble.remove();
-                }
+                window.HerbalistChatBubbleUI.removeTypingIndicator(typingId);
 
-                if (response.ok && response.body && response.headers.get('content-type')?.includes('text/event-stream')) {
+                if (window.HerbalistChatStreamParser.isEventStreamResponse(response)) {
                     // Create Live Streaming Bubble (skipPersist = true during stream)
                     hasStreamingBubble = true;
                     appendBubble('doctor', `
@@ -6265,26 +6229,19 @@
 
                     const reader = response.body.getReader();
                     const decoder = new TextDecoder();
-                    let sseBuffer = '';
+                    const sseBuffer = window.HerbalistChatStreamParser.createBlockBuffer();
 
                     while (true) {
                         const { value, done } = await reader.read();
                         if (done) break;
 
-                        sseBuffer += decoder.decode(value, { stream: true });
-                        const lines = sseBuffer.split('\n\n');
-                        sseBuffer = lines.pop(); // Keep partial trailing line
+                        const lines = sseBuffer.push(decoder.decode(value, { stream: true }));
 
                         for (const block of lines) {
-                            if (!block.trim()) continue;
-                            const eventMatch = block.match(/^event:\s*(.+)$/m);
-                            const dataMatch = block.match(/^data:\s*(.+)$/m);
-
-                            const eventType = eventMatch ? eventMatch[1].trim() : 'message';
-                            let dataObj = {};
-                            if (dataMatch) {
-                                try { dataObj = JSON.parse(dataMatch[1].trim()); } catch(e) {}
-                            }
+                            const parsedEvent = window.HerbalistChatStreamParser.parseEventBlock(block);
+                            if (!parsedEvent) continue;
+                            const eventType = parsedEvent.eventType;
+                            const dataObj = parsedEvent.data;
 
                             if (eventType === 'thought') {
                                 updateThoughtHUDStep(msgId, dataObj);
@@ -6312,13 +6269,10 @@
                                 persistActiveChatSession();
 
                                 // Telehealth Low-Latency Speech Streaming
-                                if (sentenceSpeechBuffer.includes('.') || sentenceSpeechBuffer.includes('!') || sentenceSpeechBuffer.includes('?')) {
-                                    const parts = sentenceSpeechBuffer.split(/([.!?])/);
-                                    if (parts.length >= 3) {
-                                        const completedSentence = parts[0] + parts[1];
-                                        sentenceSpeechBuffer = parts.slice(2).join('');
-                                        enqueueStreamSentence(completedSentence);
-                                    }
+                                const sentencePart = window.HerbalistChatStreamParser.takeFirstSentence(sentenceSpeechBuffer);
+                                if (sentencePart.sentence !== null) {
+                                    sentenceSpeechBuffer = sentencePart.remaining;
+                                    enqueueStreamSentence(sentencePart.sentence);
                                 }
                             } else if (eventType === 'final_response' || eventType === 'final_prescription') {
                                 if (sentenceSpeechBuffer.trim()) {
@@ -6453,11 +6407,7 @@
 
             } catch (err) {
                 console.log("Streaming/backend fallback trigger:", err);
-                const typingEl = document.getElementById(typingId);
-                if (typingEl) {
-                    const bubble = typingEl.closest('.chat-bubble') || typingEl.parentElement;
-                    if (bubble) bubble.remove();
-                }
+                window.HerbalistChatBubbleUI.removeTypingIndicator(typingId);
                 if (!hasStreamingBubble) {
                     renderFallbackResponse(input, weight);
                 }
@@ -6465,37 +6415,12 @@
         }
 
         /* ── Real-Time Clinical Reasoning HUD & Telehealth Streaming Voice Helpers ── */
-        let speechStreamingQueue = [];
-        let isSpeakingStreamQueue = false;
-
         function enqueueStreamSentence(sentence) {
-            if (!sentence || !sentence.trim() || !('speechSynthesis' in window)) return;
-            const clean = sentence.replace(/<[^>]*>?/gm, '').replace(/[*_#`]/g, '').trim();
-            if (clean.length < 2) return;
-            speechStreamingQueue.push(clean);
-            processNextStreamSentence();
+            return window.HerbalistChatStreamSpeech.enqueueStreamSentence(sentence);
         }
 
         function processNextStreamSentence() {
-            if (isSpeakingStreamQueue || speechStreamingQueue.length === 0) return;
-            isSpeakingStreamQueue = true;
-            const nextSentence = speechStreamingQueue.shift();
-            try {
-                const utterance = new SpeechSynthesisUtterance(nextSentence);
-                utterance.rate = 1.0;
-                utterance.pitch = 1.0;
-                utterance.onend = () => {
-                    isSpeakingStreamQueue = false;
-                    processNextStreamSentence();
-                };
-                utterance.onerror = () => {
-                    isSpeakingStreamQueue = false;
-                    processNextStreamSentence();
-                };
-                window.speechSynthesis.speak(utterance);
-            } catch(e) {
-                isSpeakingStreamQueue = false;
-            }
+            return window.HerbalistChatStreamSpeech.processNextStreamSentence();
         }
 
         function toggleThoughtHUD(msgId) {
@@ -7040,13 +6965,7 @@
             currentSessionId = sessionId;
             localStorage.setItem('herbalist_active_session_id', sessionId);
 
-            document.getElementById('hero-welcome').style.display = 'none';
-            const feed = document.getElementById('chat-feed');
-            feed.style.display = 'flex';
-            feed.innerHTML = '';
-
-            const scrollAreaEl = document.getElementById('view-scroll-area');
-            if (scrollAreaEl) scrollAreaEl.classList.remove('hero-mode');
+            window.HerbalistChatSessionUI.prepareRestoredChatView();
 
             const sessions = getLocalChatSessions();
             const targetSession = sessions[sessionId];
@@ -7066,10 +6985,8 @@
                 currentChatMessages = [];
                 syncChatRuntimeState();
                 try {
-                    const res = await fetch('/api/recents');
-                    if (res.ok) {
-                        const data = await res.json();
-                        const targetCase = (data.recents || []).find(r => r.case_id === sessionId);
+                    {
+                        const targetCase = await window.HerbalistFrontendDataReads.findRecentCase(sessionId);
                         if (targetCase) {
                             appendBubble('patient', `<p style="font-weight:500;font-size:15px;">${targetCase.symptoms}</p>`);
                             appendBubble('doctor', `
@@ -7106,16 +7023,7 @@
                 }
             }, 60);
 
-            // On mobile / narrow screens, auto-close sidebar drawer upon selecting consultation
-            if (window.innerWidth <= 768) {
-                const sidebar = document.getElementById('sidebar');
-                if (sidebar) {
-                    sidebar.classList.remove('mobile-open');
-                    sidebar.classList.add('collapsed');
-                }
-                const mobileOverlay = document.getElementById('mobile-overlay');
-                if (mobileOverlay) mobileOverlay.classList.remove('active');
-            }
+            window.HerbalistChatSessionUI.closeSidebarAfterRestore();
         }
 
         /* ══════ SOCRATES Triage Stepper Header Manager ══════ */
@@ -7856,12 +7764,7 @@ ${recipeText}
         }
 
         function updateActivePatientHeaderUI() {
-            const nameEl = document.getElementById('recovery-active-patient-name');
-            if (nameEl) {
-                nameEl.innerText = activePatientProfile.full_name.split(' (')[0];
-                const subEl = nameEl.nextElementSibling;
-                if (subEl) subEl.innerText = `${activePatientProfile.weight_kg} kg • Age ${activePatientProfile.age}`;
-            }
+            return window.HerbalistProfileUI.renderActivePatientHeader(activePatientProfile);
         }
 
         async function submitNewPatientProfile() {
@@ -7903,19 +7806,9 @@ ${recipeText}
         async function loadRecoveryTimelineFromBackend() {
             try {
                 const profId = activePatientProfile ? activePatientProfile.id : 'prof_primary';
-                const res = await fetch(`/api/recovery-timeline?profile_id=${profId}`);
-                const data = await res.json();
+                const data = await window.HerbalistFrontendDataReads.fetchRecoveryTimeline(profId);
 
-                // Update summary statistics
-                const velEl = document.getElementById('recovery-velocity-stat');
-                const sevEl = document.getElementById('recovery-severity-stat');
-                const lblEl = document.getElementById('recovery-status-label');
-                const tapEl = document.getElementById('recovery-tapering-text');
-
-                if (velEl) velEl.innerText = `${data.recovery_velocity_percent}%`;
-                if (sevEl) sevEl.innerText = `${data.current_severity} / 10`;
-                if (lblEl) lblEl.innerText = data.status_label || 'Resolution Rate';
-                if (tapEl) tapEl.innerText = data.tapering_recommendation;
+                window.HerbalistRecoverySummaryUI.renderRecoverySummary(data);
 
                 updateActivePatientHeaderUI();
                 renderSvgRecoveryCurveChart(data.logs || []);
@@ -7990,17 +7883,13 @@ ${recipeText}
             const profId = activePatientProfile ? activePatientProfile.id : 'prof_primary';
 
             try {
-                const res = await fetch('/api/recovery-timeline/log', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
+                const res = await window.HerbalistClinicalDataRequests.submitRecoveryCheckin({
                         profile_id: profId,
                         condition_name: 'Active Clinical Consultation Recovery',
                         severity_score: sev,
                         temperature_c: temp,
                         brew_compliance: 1,
                         notes: notes
-                    })
                 });
 
                 if (res.ok) {
@@ -8341,11 +8230,7 @@ ${recipeText}
         }
 
         function updateScaleUIStatus() {
-            const statusEl = document.getElementById('scale-connection-status');
-            if (statusEl) {
-                statusEl.innerText = isScaleConnected ? 'Status: 🟢 Connected (BLE GATT 0x181D Stream Active)' : 'Status: Disconnected (Click Pair Scale to Connect)';
-                statusEl.style.color = isScaleConnected ? 'var(--accent-green)' : 'var(--text-muted)';
-            }
+            return window.HerbalistScaleStatusUI.renderConnectionStatus(isScaleConnected);
         }
 
                 /* ══════ Vision AI Scanner JS ══════ */
@@ -8794,12 +8679,8 @@ ${recipeText}
 
         function changeTelehealthVoicePersona(personaKey) {
             activeVoicePersona = personaKey;
-            const personaLabel = document.getElementById('telehealth-persona-label');
-            const captionsSpeaker = document.getElementById('caption-speaker-label');
-
             const selected = telehealthPersonas[personaKey] || telehealthPersonas['male_uk'];
-            if (personaLabel) personaLabel.innerText = selected.title;
-            if (captionsSpeaker) captionsSpeaker.innerText = `${selected.name} (Live Voice)`;
+            window.HerbalistTelehealthStatusUI.renderPersonaLabels(selected);
             
             if (activeSpeechRecognition) {
                 try {
@@ -8829,17 +8710,13 @@ ${recipeText}
                     activeUserName = savedUser.full_name || savedUser.name || savedUser.username || (savedUser.email ? savedUser.email.split('@')[0] : '');
                 } catch(e) {}
 
-                const res = await fetch('/api/diagnose', {
-                    method: 'POST',
-                    headers: headers,
-                    body: JSON.stringify({ 
+                const res = await window.HerbalistClinicalDataRequests.submitVoiceDiagnosis({
                         complaint: patientQuery, 
                         session_id: 'telehealth_live_session',
                         patient_id: activeUserName || undefined,
                         clinical_modality: activeVoicePersona === 'hindi_in' ? 'ayurveda' : (activeVoicePersona === 'female_ng' || activeVoicePersona === 'male_pidgin' ? 'african' : 'auto'),
                         doctor_persona: activeVoicePersona === 'male_pidgin' ? 'pidgin' : (activeVoicePersona === 'female_ng' ? 'nigerian_english' : 'standard')
-                    })
-                });
+                }, headers);
 
                 if (res.ok) {
                     const data = await res.json();
@@ -9765,42 +9642,7 @@ ${recipeText}
         }
 
         function formatFirebaseError(err) {
-            if (!err) return 'Authentication error. Please try again.';
-            const code = err.code || '';
-            const msg = err.message || '';
-
-            switch (code) {
-                case 'auth/invalid-credential':
-                case 'auth/wrong-password':
-                case 'auth/user-not-found':
-                    return window.currentAuthTab === 'login'
-                        ? '⚠️ Incorrect email or password. If you do not have an account yet, click "Create Account" above.'
-                        : '⚠️ Invalid credentials. Please check your email and password.';
-                case 'auth/email-already-in-use':
-                    return '⚠️ An account with this email already exists. Click "Sign In" above to log in.';
-                case 'auth/weak-password':
-                    return '⚠️ Password should be at least 6 characters long.';
-                case 'auth/invalid-email':
-                    return '⚠️ Please enter a valid email address.';
-                case 'auth/too-many-requests':
-                    return '⚠️ Too many unsuccessful attempts. Please wait a moment or click "Forgot Password".';
-                case 'auth/user-disabled':
-                    return '⚠️ This account has been disabled. Please contact support.';
-                case 'auth/popup-closed-by-user':
-                    return '⚠️ Google sign-in window was closed before completion.';
-                case 'auth/network-request-failed':
-                    return '⚠️ Network error. Please check your internet connection.';
-                case 'auth/invalid-api-key':
-                case 'auth/api-key-not-valid.':
-                    return '⚠️ Firebase API Key needs to be configured in your project settings.';
-                default:
-                    if (msg.includes('auth/invalid-credential') || msg.includes('invalid-credential')) {
-                        return window.currentAuthTab === 'login'
-                            ? '⚠️ Incorrect email or password. If you do not have an account yet, click "Create Account" above.'
-                            : '⚠️ Invalid credentials. Please check your email and password.';
-                    }
-                    return msg || 'Authentication error. Please try again.';
-            }
+            return window.HerbalistAuthErrorUI.formatFirebaseError(err);
         }
 
         /* ══════ Show Email Verification Screen ══════ */
@@ -10245,9 +10087,7 @@ ${recipeText}
             const reader = new FileReader();
             reader.onload = function(evt) {
                 selectedLabBase64 = evt.target.result.split(',')[1];
-                document.getElementById('lab-preview-img').src = evt.target.result;
-                document.getElementById('lab-preview-container').style.display = 'block';
-                document.getElementById('lab-file-name').innerText = file.name;
+                window.HerbalistLabPreviewUI.renderSelectedLabPreview(evt.target.result, file.name);
             };
             reader.readAsDataURL(file);
         }
@@ -10265,15 +10105,11 @@ ${recipeText}
             if (submitBtn) submitBtn.disabled = true;
 
             try {
-                const resp = await fetch('/api/upload-lab-results', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
+                const resp = await window.HerbalistClinicalDataRequests.submitLabResults({
                         patient_id: 'PATIENT_GUEST',
                         file_base64: selectedLabBase64,
                         file_name: selectedLabFileName,
                         mime_type: selectedLabMime
-                    })
                 });
 
                 const data = await resp.json();

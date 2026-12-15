@@ -40,6 +40,15 @@
         if (fileInput) fileInput.value = '';
     }
 
+    function prepareRestoredChatView() {
+        document.getElementById('hero-welcome').style.display = 'none';
+        const feed = document.getElementById('chat-feed');
+        feed.style.display = 'flex';
+        feed.innerHTML = '';
+        const scrollArea = document.getElementById('view-scroll-area');
+        if (scrollArea) scrollArea.classList.remove('hero-mode');
+    }
+
     function toggleSidebar() {
         const sidebar = document.getElementById('sidebar');
         if (sidebar) sidebar.classList.toggle('collapsed');
@@ -60,6 +69,18 @@
         const overlay = document.getElementById('mobile-overlay');
         if (sidebar) sidebar.classList.remove('mobile-open');
         if (overlay) overlay.classList.remove('active');
+    }
+
+    function closeSidebarAfterRestore() {
+        if (window.innerWidth <= 768) {
+            const sidebar = document.getElementById('sidebar');
+            if (sidebar) {
+                sidebar.classList.remove('mobile-open');
+                sidebar.classList.add('collapsed');
+            }
+            const overlay = document.getElementById('mobile-overlay');
+            if (overlay) overlay.classList.remove('active');
+        }
     }
 
     let currentChatAudio = null;
@@ -204,6 +225,8 @@
 
     // Attach to window
     window.HerbalistChatSessionUI = { resetNewChatView, clearAttachmentPreview };
+    window.HerbalistChatSessionUI.prepareRestoredChatView = prepareRestoredChatView;
+    window.HerbalistChatSessionUI.closeSidebarAfterRestore = closeSidebarAfterRestore;
     window.toggleSidebar = toggleSidebar;
     window.toggleMobileSidebar = toggleMobileSidebar;
     window.closeMobileSidebar = closeMobileSidebar;

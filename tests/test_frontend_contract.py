@@ -234,7 +234,7 @@ def test_auth_modal_ui_has_one_modular_implementation():
     assert "function openForgotPasswordStep(" not in page
     assert "window.currentAuthTab = tab" in auth_controls
     assert "auth-form-container" in auth_controls
-    assert "firebase" not in auth_controls.lower()
+    assert "firebase.auth(" not in auth_controls.lower()
     assert "const isRegister = window.currentAuthTab === 'register'" in page
 
 
@@ -622,7 +622,7 @@ def test_telehealth_status_ui_delegates_to_its_modular_owner():
     page = INDEX.read_text(encoding="utf-8")
     controls = (ROOT / "static/js/modules/telehealth-status-ui.js").read_text(encoding="utf-8")
     assert "/static/js/modules/telehealth-status-ui.js" in page
-    assert "window.HerbalistTelehealthStatusUI = { setOrbState, updateTelehealthStatus }" in controls
+    assert "window.HerbalistTelehealthStatusUI = { setOrbState, updateTelehealthStatus, renderPersonaLabels }" in controls
     assert "return window.HerbalistTelehealthStatusUI.setOrbState(state);" in page
     assert "return window.HerbalistTelehealthStatusUI.updateTelehealthStatus(msg, type);" in page
     assert page.count("function toggleTelehealthMic(") == 2

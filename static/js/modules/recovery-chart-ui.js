@@ -7,6 +7,19 @@
 (function(window) {
     'use strict';
 
+    function renderRecoverySummary(data) {
+        const velEl = document.getElementById('recovery-velocity-stat');
+        const sevEl = document.getElementById('recovery-severity-stat');
+        const lblEl = document.getElementById('recovery-status-label');
+        const tapEl = document.getElementById('recovery-tapering-text');
+        if (velEl) velEl.innerText = `${data.recovery_velocity_percent}%`;
+        if (sevEl) sevEl.innerText = `${data.current_severity} / 10`;
+        if (lblEl) lblEl.innerText = data.status_label || 'Resolution Rate';
+        if (tapEl) tapEl.innerText = data.tapering_recommendation;
+    }
+
+    window.HerbalistRecoverySummaryUI = { renderRecoverySummary };
+
     function renderRecoveryTrajectoryChart(logs) {
         const container = document.getElementById('recovery-chart-container');
         if (!container) return;

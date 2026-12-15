@@ -61,6 +61,8 @@ sidebar, modality, and account-scoped chat-history storage handoffs.
 - Chat session title derivation and stale transient-message cleanup are module-owned
   pure helpers. Active-session selection, local-storage writes, remote sync, and
   replay remain inline, preserving all existing session data and boot behavior.
+- Chat textarea sizing and Enter-key handling are module-owned; the existing
+  inline submission handler continues to own message and attachment processing.
 - Sidebar controls — module is the sole owner; validated legacy code removed.
 - Geolocation and clinical-modality selection — module is the sole owner; the
   `herbalist_modality` storage key and `/api/geo/detect` flow are unchanged.
@@ -108,11 +110,41 @@ sidebar, modality, and account-scoped chat-history storage handoffs.
 - Recovery Trajectory SVG chart rendering (`renderRecoveryTrajectoryChart`) is
   module-owned in `static/js/modules/recovery-chart-ui.js`; daily check-in
   persistence (`herbalist_symptom_log`) remains inline.
+- Active patient header presentation is module-owned in
+  `static/js/modules/profile-form-controls.js`; profile selection and writes
+  remain in the existing page runtime.
+- Smart-scale connection status rendering is module-owned; Bluetooth connection
+  handling and weight state remain inline.
+- Recovery summary, selected lab-file preview, restored-chat view preparation,
+  and telehealth persona labels are module-owned; their API requests, file data,
+  session state, and voice recognition remain in the existing runtime. Competing
+  legacy handlers remain for the separate consolidation phase.
+- Read-only recent-case lookup and recovery-timeline requests are owned by
+  `static/js/modules/frontend-data-reads.js`; session selection, persistence,
+  profile selection, and rendering orchestration remain in the page runtime.
+- Lab upload and recovery check-in transport is available through
+  `static/js/modules/clinical-data-requests.js`; callers retain the original
+  payload construction, result handling, and patient-state ownership.
+- Both existing telehealth diagnosis handlers use the same transport module,
+  retaining their individual payloads and authorization headers until the
+  duplicate-handler consolidation phase.
+- The chat streaming request uses that module with the same credentials,
+  headers, and payload; stream buffering, persistence, and fallback remain inline.
+- Chat SSE response detection, block buffering, and parsing are module-owned;
+  byte decoding, message persistence, and event handling stay inline.
+- Streamed speech sentence splitting and the ordered speech queue are
+  module-owned; the final-response flush remains in the chat runtime.
+- Chat bubble rendering, scrolling, and temporary typing-indicator cleanup are
+  module-owned; session persistence and speech dispatch remain inline.
+- Closing the mobile sidebar after selecting a saved consultation is module-owned;
+  consultation lookup and restoration remain in the page runtime.
 - Auth & Sign-Out UI presentation (`HerbalistAuthUI.showVerificationBanner`,
   `HerbalistSignoutModalControls.openSignOutModal`) are module-owned in
   `static/js/modules/auth-ui-controls.js` and
   `static/js/modules/signout-modal-controls.js`, while Firebase/API
   submissions and account writes remain inline.
+- Authentication error messages are formatted by the auth UI module; sign-in,
+  reset, and verification requests remain in the existing runtime.
 - Adherence dashboard & weekly calendar rendering (`HerbalistAdherenceUI.renderDashboard`,
   `HerbalistAdherenceUI.renderCalendar`) are module-owned in
   `static/js/modules/adherence-ui.js`; dose logging, reminders, and
