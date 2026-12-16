@@ -528,6 +528,28 @@ try {
   if (!newChatViewState) {
     throw new Error('New-chat view reset did not preserve the canonical shell state.');
   }
+  const bootRestoreViewState = await page.evaluate(() => {
+    const feed = document.getElementById('chat-feed');
+    const hero = document.getElementById('hero-welcome');
+    const area = document.getElementById('view-scroll-area');
+    if (!feed || !hero || !area) return false;
+    const previous = { html: feed.innerHTML, feed: feed.style.display, hero: hero.style.display, classes: area.className };
+    try {
+      feed.innerHTML = '<div>stale content</div>';
+      feed.style.display = 'none';
+      hero.style.display = 'flex';
+      area.classList.add('hero-mode');
+      window.HerbalistChatSessionUI.prepareBootRestoredChatView();
+      return feed.innerHTML === '' && feed.style.display === 'flex'
+        && hero.style.display === 'none' && !area.classList.contains('hero-mode');
+    } finally {
+      feed.innerHTML = previous.html;
+      feed.style.display = previous.feed;
+      hero.style.display = previous.hero;
+      area.className = previous.classes;
+    }
+  });
+  if (!bootRestoreViewState) throw new Error('Boot restore view behavior changed.');
   const guestRecentsPromptState = await page.evaluate(() => {
     const container = document.createElement('div');
     window.HerbalistRecentsGuestPromptUI.renderGuestPrompt(container);
@@ -1226,6 +1248,86 @@ try {
     throw new Error(`Cook Mode shell did not preserve the Care Suite modal flow: ${JSON.stringify(cookModeState)}`);
   }
   console.log('Cook Mode shell smoke check passed.');
+
+  const bootSessionState = await page.evaluate(() => {
+    const sessionId = 'smoke-restored-session';
+    const prescription = { primary_diagnosis: 'Smoke diagnosis', formulation: { formulation_name: 'Smoke formula' } };
+    const saved = {
+      [sessionId]: {
+        id: sessionId,
+        title: 'Restored consultation',
+        isPinned: true,
+        messages: [
+          { role: 'patient', html: '<p>Patient message</p>', timestamp: 123 },
+          { role: 'doctor', html: '<p>Doctor response</p>', timestamp: 456 },
+        ],
+        prescription,
+      },
+      other: { id: 'other', messages: [{ role: 'patient', html: '<p>Other session</p>' }] },
+    };
+    window.saveLocalChatSessions(saved);
+    localStorage.setItem('herbalist_active_session_id', sessionId);
+    if (typeof window.restoreActiveSessionOnBoot !== 'function') return { error: 'restore function unavailable' };
+    const restored = window.restoreActiveSessionOnBoot();
+    const stored = window.getLocalChatSessions();
+    const feed = document.getElementById('chat-feed');
+    return {
+      restored,
+      sessionId: window.currentSessionId,
+      messages: window.currentChatMessages,
+      prescription: window.activePrescriptionPayload,
+      stored,
+      feedText: feed?.textContent || '',
+    };
+  });
+  if (!bootSessionState.restored || bootSessionState.sessionId !== 'smoke-restored-session'
+    || bootSessionState.messages?.length !== 2 || bootSessionState.messages[0].timestamp !== 123
+    || bootSessionState.messages[1].timestamp !== 456
+    || bootSessionState.prescription?.formulation?.formulation_name !== 'Smoke formula'
+    || !bootSessionState.stored?.['smoke-restored-session']?.isPinned
+    || bootSessionState.stored?.other?.messages?.[0]?.html !== '<p>Other session</p>'
+    || !bootSessionState.feedText.includes('Patient message') || !bootSessionState.feedText.includes('Doctor response')) {
+    throw new Error(`Saved-session boot restore did not preserve conversation and prescription state: ${JSON.stringify(bootSessionState)}`);
+  }
+  console.log('Saved-session boot restore smoke check passed.');
+
+  const recentSessionState = await page.evaluate(async () => {
+    const sessionId = 'smoke-selected-session';
+    const sessions = window.getLocalChatSessions();
+    sessions[sessionId] = {
+      id: sessionId,
+      title: 'Selected consultation',
+      isRenamed: true,
+      messages: [
+        { role: 'patient', html: '<p>Selected patient message</p>', timestamp: 789 },
+        { role: 'doctor', html: '<p>Selected doctor response</p>', timestamp: 987 },
+      ],
+      prescription: { primary_diagnosis: 'Selected diagnosis' },
+    };
+    window.saveLocalChatSessions(sessions);
+    if (typeof window.loadRecentConsultation !== 'function') return { error: 'selection function unavailable' };
+    await window.loadRecentConsultation(sessionId);
+    return {
+      sessionId: window.currentSessionId,
+      activeId: localStorage.getItem('herbalist_active_session_id'),
+      messages: window.currentChatMessages,
+      prescription: window.activePrescriptionPayload,
+      stored: window.getLocalChatSessions(),
+      feedText: document.getElementById('chat-feed')?.textContent || '',
+    };
+  });
+  if (recentSessionState.sessionId !== 'smoke-selected-session'
+    || recentSessionState.activeId !== 'smoke-selected-session'
+    || recentSessionState.messages?.length !== 2 || recentSessionState.messages[0].timestamp !== 789
+    || recentSessionState.messages[1].timestamp !== 987
+    || recentSessionState.prescription?.primary_diagnosis !== 'Selected diagnosis'
+    || !recentSessionState.stored?.['smoke-selected-session']?.isRenamed
+    || !recentSessionState.stored?.['smoke-restored-session']?.isPinned
+    || !recentSessionState.feedText.includes('Selected patient message')
+    || !recentSessionState.feedText.includes('Selected doctor response')) {
+    throw new Error(`Saved consultation selection did not preserve session state: ${JSON.stringify(recentSessionState)}`);
+  }
+  console.log('Saved consultation selection smoke check passed.');
 
   console.log('Frontend smoke checks passed: shared UI controls, storage, formatting, modal flows, canvas, and Cook Mode shell.');
 } finally {

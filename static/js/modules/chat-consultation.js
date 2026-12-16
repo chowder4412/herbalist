@@ -49,6 +49,18 @@
         if (scrollArea) scrollArea.classList.remove('hero-mode');
     }
 
+    function prepareBootRestoredChatView() {
+        const hero = document.getElementById('hero-welcome');
+        if (hero) hero.style.display = 'none';
+        const feed = document.getElementById('chat-feed');
+        if (feed) {
+            feed.style.display = 'flex';
+            feed.innerHTML = '';
+        }
+        const scrollArea = document.getElementById('view-scroll-area');
+        if (scrollArea) scrollArea.classList.remove('hero-mode');
+    }
+
     function toggleSidebar() {
         const sidebar = document.getElementById('sidebar');
         if (sidebar) sidebar.classList.toggle('collapsed');
@@ -226,6 +238,7 @@
     // Attach to window
     window.HerbalistChatSessionUI = { resetNewChatView, clearAttachmentPreview };
     window.HerbalistChatSessionUI.prepareRestoredChatView = prepareRestoredChatView;
+    window.HerbalistChatSessionUI.prepareBootRestoredChatView = prepareBootRestoredChatView;
     window.HerbalistChatSessionUI.closeSidebarAfterRestore = closeSidebarAfterRestore;
     window.toggleSidebar = toggleSidebar;
     window.toggleMobileSidebar = toggleMobileSidebar;

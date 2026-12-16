@@ -4678,17 +4678,7 @@
                 activePrescriptionPayload = session.prescription || null;
                 window.activePrescriptionPayload = activePrescriptionPayload;
 
-                const hero = document.getElementById('hero-welcome');
-                if (hero) hero.style.display = 'none';
-
-                const feed = document.getElementById('chat-feed');
-                if (feed) {
-                    feed.style.display = 'flex';
-                    feed.innerHTML = '';
-                }
-
-                const scrollAreaEl = document.getElementById('view-scroll-area');
-                if (scrollAreaEl) scrollAreaEl.classList.remove('hero-mode');
+                window.HerbalistChatSessionUI.prepareBootRestoredChatView();
 
                 // Replay clean messages without re-persisting
                 currentChatMessages.forEach(msg => {
