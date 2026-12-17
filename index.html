@@ -4653,45 +4653,23 @@
         };
 
         function restoreActiveSessionOnBoot() {
-            const savedSessionId = localStorage.getItem('herbalist_active_session_id');
-            if (!savedSessionId) return false;
-
-            const sessions = getLocalChatSessions();
-            const session = sessions[savedSessionId];
-
-            if (session && session.messages && session.messages.length > 0) {
-                // UI-only cleanup is modular; persistence and replay remain here.
-                const cleanMessages = window.HerbalistChatSessionRestore.sanitizeRestoredMessages(session.messages);
-
-                if (cleanMessages.length === 0) {
-                    session.messages = [];
-                    saveLocalChatSessions(sessions);
-                    return false;
-                }
-
-                session.messages = cleanMessages;
-                saveLocalChatSessions(sessions);
-
-                currentSessionId = savedSessionId;
-                currentChatMessages = cleanMessages;
-                syncChatRuntimeState();
-                activePrescriptionPayload = session.prescription || null;
-                window.activePrescriptionPayload = activePrescriptionPayload;
-
-                window.HerbalistChatSessionUI.prepareBootRestoredChatView();
-
-                // Replay clean messages without re-persisting
-                currentChatMessages.forEach(msg => {
-                    appendBubble(msg.role, msg.html, true);
-                });
-
-                renderRecentsList();
-                setTimeout(() => {
+            return window.HerbalistChatSessionRestore.restoreOnBoot({
+                getSessions: getLocalChatSessions,
+                saveSessions: saveLocalChatSessions,
+                applyState: (sessionId, messages, prescription) => {
+                    currentSessionId = sessionId;
+                    currentChatMessages = messages;
+                    syncChatRuntimeState();
+                    activePrescriptionPayload = prescription;
+                    window.activePrescriptionPayload = activePrescriptionPayload;
+                },
+                prepareView: window.HerbalistChatSessionUI.prepareBootRestoredChatView,
+                appendBubble,
+                renderRecents: renderRecentsList,
+                scrollToBottom: () => {
                     if (typeof scrollChatToBottom === 'function') scrollChatToBottom();
-                }, 60);
-                return true;
-            }
-            return false;
+                }
+            });
         }
 
         /* ══════ RECENT CONSULTATIONS CONTEXT MENU & MANAGEMENT ══════ */
@@ -6951,69 +6929,24 @@
         }
 
         async function loadRecentConsultation(sessionId) {
-            closeAllModals();
-            currentSessionId = sessionId;
-            localStorage.setItem('herbalist_active_session_id', sessionId);
-
-            window.HerbalistChatSessionUI.prepareRestoredChatView();
-
-            const sessions = getLocalChatSessions();
-            const targetSession = sessions[sessionId];
-
-            if (targetSession && targetSession.messages && targetSession.messages.length > 0) {
-                currentChatMessages = targetSession.messages;
-                syncChatRuntimeState();
-                activePrescriptionPayload = targetSession.prescription || null;
-                window.activePrescriptionPayload = activePrescriptionPayload;
-                
-                // Replay messages
-                currentChatMessages.forEach(msg => {
-                    appendBubble(msg.role, msg.html, true);
-                });
-            } else {
-                // Fetch from backend /api/recents
-                currentChatMessages = [];
-                syncChatRuntimeState();
-                try {
-                    {
-                        const targetCase = await window.HerbalistFrontendDataReads.findRecentCase(sessionId);
-                        if (targetCase) {
-                            appendBubble('patient', `<p style="font-weight:500;font-size:15px;">${targetCase.symptoms}</p>`);
-                            appendBubble('doctor', `
-                                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-                                    <div style="display:flex;align-items:center;gap:10px;">
-                                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2ecc71" stroke-width="2"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.4 19 2c1 2 2 4.1 2 9 0 4.9-4 9-9 9z"></path></svg>
-                                        <h3 style="font-family:'Outfit',sans-serif;font-size:18px;">Herbalist Consultation — ${targetCase.diagnosis}</h3>
-                                    </div>
-                                    <span style="background:rgba(46,204,113,0.15);border:1px solid var(--accent-green);color:var(--accent-green);padding:4px 12px;border-radius:12px;font-weight:700;font-size:13px;">${targetCase.match_score || 95}% Match</span>
-                                </div>
-                                <div style="background:rgba(255,255,255,0.03);border:1px solid rgba(46,204,113,0.2);border-radius:14px;padding:16px;margin-bottom:14px;font-size:13px;line-height:1.6;">
-                                    <strong style="color:var(--accent-green);">Prescribed Botanical Formulation:</strong> ${targetCase.formulation}<br>
-                                    <strong style="color:var(--accent-gold);">Chief Complaint:</strong> ${targetCase.symptoms}<br>
-                                    <span style="font-size:11px;color:var(--text-muted);">Recorded on: ${targetCase.timestamp}</span>
-                                </div>
-                                <div style="font-size:12px;color:var(--accent-green);background:rgba(46,204,113,0.1);border:1px solid rgba(46,204,113,0.25);padding:10px 14px;border-radius:10px;margin-top:10px;display:flex;align-items:center;gap:8px;">
-                                    <span>💬</span>
-                                    <span><strong>Consultation Restored:</strong> You can ask follow-up questions or describe new symptoms below to continue your consultation with Dr. Herbalist.</span>
-                                </div>
-                            `);
-                        }
-                    }
-                } catch (e) {
-                    console.error("Could not load recent consultation", e);
-                }
-            }
-
-            renderRecentsList();
-
-            // Smooth scroll to latest messages
-            setTimeout(() => {
-                if (typeof scrollChatToBottom === 'function') {
-                    scrollChatToBottom();
-                }
-            }, 60);
-
-            window.HerbalistChatSessionUI.closeSidebarAfterRestore();
+            return window.HerbalistChatSessionRestore.loadRecentSession(sessionId, {
+                closeModals: closeAllModals,
+                selectSession: (id) => { currentSessionId = id; },
+                prepareView: window.HerbalistChatSessionUI.prepareRestoredChatView,
+                getSessions: getLocalChatSessions,
+                applyState: (messages, prescription) => {
+                    currentChatMessages = messages;
+                    syncChatRuntimeState();
+                    activePrescriptionPayload = prescription;
+                    window.activePrescriptionPayload = activePrescriptionPayload;
+                },
+                clearMessages: () => { currentChatMessages = []; syncChatRuntimeState(); },
+                appendBubble,
+                findRecentCase: window.HerbalistFrontendDataReads.findRecentCase,
+                renderRecents: renderRecentsList,
+                scrollToBottom: () => { if (typeof scrollChatToBottom === 'function') scrollChatToBottom(); },
+                closeSidebar: window.HerbalistChatSessionUI.closeSidebarAfterRestore
+            });
         }
 
         /* ══════ SOCRATES Triage Stepper Header Manager ══════ */

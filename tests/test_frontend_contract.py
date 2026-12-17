@@ -332,14 +332,14 @@ def test_chat_session_title_derivation_has_one_modular_owner():
 
 
 def test_chat_session_restore_cleanup_has_one_modular_owner():
-    """Keep temporary-message cleanup pure while restoring and saving stays inline."""
+    """Keep restoration orchestration modular and use the existing storage helpers."""
     page = INDEX.read_text(encoding="utf-8")
     controls = (ROOT / "static/js/modules/chat-session-restore.js").read_text(encoding="utf-8")
     assert "/static/js/modules/chat-session-restore.js" in page
-    assert "window.HerbalistChatSessionRestore = { sanitizeRestoredMessages }" in controls
-    assert "window.HerbalistChatSessionRestore.sanitizeRestoredMessages(session.messages);" in page
-    assert "saveLocalChatSessions(sessions);" in page
-    assert "appendBubble(msg.role, msg.html, true);" in page
+    assert "window.HerbalistChatSessionRestore = { sanitizeRestoredMessages, replayMessages, restoreOnBoot, restoreLocalSession, renderBackendCase, loadRecentSession }" in controls
+    assert "window.HerbalistChatSessionRestore.restoreOnBoot({" in page
+    assert "saveSessions: saveLocalChatSessions" in page
+    assert "window.HerbalistChatSessionRestore.loadRecentSession(sessionId, {" in page
 
 
 def test_chat_context_menu_has_one_active_global_handler():

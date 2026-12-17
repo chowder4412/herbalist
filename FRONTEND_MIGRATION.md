@@ -138,11 +138,13 @@ sidebar, modality, and account-scoped chat-history storage handoffs.
   module-owned; session persistence and speech dispatch remain inline.
 - Closing the mobile sidebar after selecting a saved consultation is module-owned;
   consultation lookup and restoration remain in the page runtime.
-- Boot restoration view preparation is module-owned with the same optional DOM
-  checks; saved-session cleanup, writes, and message replay remain inline. The
+- Boot restoration orchestration, cleanup, replay, and view preparation are
+  module-owned; existing storage helpers and inline state setters remain in use. The
   browser smoke test exercises a synthetic saved session, prescription, message
   timestamps, pinned flag, and an unrelated session through boot restoration and
   selection from recents.
+- Recents selection orchestration is module-owned; it calls the existing backend
+  lookup and inline active-session and state synchronization callbacks.
 - Auth & Sign-Out UI presentation (`HerbalistAuthUI.showVerificationBanner`,
   `HerbalistSignoutModalControls.openSignOutModal`) are module-owned in
   `static/js/modules/auth-ui-controls.js` and

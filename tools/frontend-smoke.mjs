@@ -1291,6 +1291,34 @@ try {
   }
   console.log('Saved-session boot restore smoke check passed.');
 
+  const emptyRestoreState = await page.evaluate(() => {
+    const previousId = localStorage.getItem('herbalist_active_session_id');
+    let saves = 0;
+    let applied = false;
+    const sessions = { transient: { messages: [{ role: 'doctor', html: '<div class="typing-dots">Thinking</div>' }] } };
+    const deps = {
+      getSessions: () => sessions,
+      saveSessions: () => { saves += 1; },
+      applyState: () => { applied = true; },
+      prepareView: () => { applied = true; },
+      appendBubble: () => { applied = true; },
+      renderRecents: () => { applied = true; },
+      scrollToBottom: () => {},
+    };
+    try {
+      localStorage.removeItem('herbalist_active_session_id');
+      const missing = window.HerbalistChatSessionRestore.restoreOnBoot(deps);
+      localStorage.setItem('herbalist_active_session_id', 'transient');
+      const transient = window.HerbalistChatSessionRestore.restoreOnBoot(deps);
+      return missing === false && transient === false && saves === 1 && !applied
+        && sessions.transient.messages.length === 0;
+    } finally {
+      if (previousId === null) localStorage.removeItem('herbalist_active_session_id');
+      else localStorage.setItem('herbalist_active_session_id', previousId);
+    }
+  });
+  if (!emptyRestoreState) throw new Error('Empty or transient-only boot restore behavior changed.');
+
   const recentSessionState = await page.evaluate(async () => {
     const sessionId = 'smoke-selected-session';
     const sessions = window.getLocalChatSessions();
@@ -1328,6 +1356,45 @@ try {
     throw new Error(`Saved consultation selection did not preserve session state: ${JSON.stringify(recentSessionState)}`);
   }
   console.log('Saved consultation selection smoke check passed.');
+  const missingLocalSessionState = await page.evaluate(() => {
+    let invoked = false;
+    const deps = { applyState: () => { invoked = true; }, appendBubble: () => { invoked = true; } };
+    const restore = window.HerbalistChatSessionRestore.restoreLocalSession;
+    return restore(null, deps) === false && restore({ messages: [] }, deps) === false && !invoked;
+  });
+  if (!missingLocalSessionState) throw new Error('Missing local session no longer falls back safely.');
+  const backendSessionState = await page.evaluate(async () => {
+    const originalFetch = window.fetch;
+    const calls = [];
+    window.fetch = async (url) => {
+      calls.push(url);
+      return { ok: true, json: async () => ({ recents: [{
+        case_id: 'smoke-backend-case', symptoms: 'Backend symptom', diagnosis: 'Backend diagnosis',
+        formulation: 'Backend formulation', timestamp: 'Test date', match_score: 87,
+      }] }) };
+    };
+    try {
+      await window.loadRecentConsultation('smoke-backend-case');
+      return {
+        calls,
+        sessionId: window.currentSessionId,
+        messages: window.currentChatMessages,
+        stored: window.getLocalChatSessions(),
+        feedText: document.getElementById('chat-feed')?.textContent || '',
+      };
+    } finally { window.fetch = originalFetch; }
+  });
+  if (!backendSessionState.calls.includes('/api/recents')
+    || backendSessionState.sessionId !== 'smoke-backend-case'
+    || backendSessionState.messages?.length !== 2
+    || !backendSessionState.feedText.includes('Backend symptom')
+    || !backendSessionState.feedText.includes('Backend diagnosis')
+    || !backendSessionState.feedText.includes('Backend formulation')
+    || !backendSessionState.feedText.includes('87% Match')
+    || !backendSessionState.stored?.['smoke-selected-session']?.isRenamed) {
+    throw new Error(`Backend consultation fallback changed: ${JSON.stringify(backendSessionState)}`);
+  }
+  console.log('Backend consultation fallback smoke check passed.');
 
   console.log('Frontend smoke checks passed: shared UI controls, storage, formatting, modal flows, canvas, and Cook Mode shell.');
 } finally {
